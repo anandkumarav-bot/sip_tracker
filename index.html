@@ -5,36 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SIP tracker</title>
 <meta name="theme-color" content="#0f3b34">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>
-/* Standalone copy: there is no Claude runtime here. This gives the app's existing "downloads" call a plain browser file save,
-   and answers "not available" (null) for the Claude-only features (cloud database, Google Drive connector). */
-(function(){
-if(window.claude)return;
-window.STANDALONE=true;
-var MIME={pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',json:'application/json',txt:'text/plain'};
-function saveFile(o){
-  return new Promise(function(res,rej){
-    try{
-      var ext=(String(o.filename).split('.').pop()||'').toLowerCase();
-      var d=o.data,b=(d instanceof Blob)?d:new Blob([d],{type:MIME[ext]||'application/octet-stream'});
-      var u=URL.createObjectURL(b),a=document.createElement('a');
-      a.href=u;a.download=o.filename;a.style.display='none';document.body.appendChild(a);a.click();
-      setTimeout(function(){a.remove();URL.revokeObjectURL(u)},5000);res(true);
-    }catch(e){rej({code:'host_unavailable'})}
-  });
-}
-window.claude={use:function(n){return Promise.resolve(n==='downloads'?{save:saveFile}:null)}};
-try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
-if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){})});
-})();
-</script>
-
-<meta name="claude:search" content="Mobile mutual fund SIP tracker for several funds. Pick a fund from a dropdown to see an Excel-style date-wise table. Daily NAVs are typed in, XIRR is calculated (or typed), and it works out 1-day returns, total returns, average NAV, long and short term units, redeemable units and time held. A monthly screen records the SIP amount. Portfolio overview, fund detail pages and backup. Like a mutual fund portfolio app.">
+<meta name="apple-mobile-web-app-title" content="SIP Tracker">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Kannada:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -48,10 +24,6 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);-webkit-text-size-adjust:100%}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
-<style>
 #app{max-width:560px;margin:0 auto;min-height:100%}
 .top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 16px 8px;display:flex;align-items:baseline;justify-content:space-between;gap:10px}
 .top h1{font-size:19px;margin:0;font-weight:700;text-wrap:balance;overflow-wrap:anywhere}
@@ -179,10 +151,48 @@ details.sub{padding:8px 0}details.sub>summary{font-size:14px}
 .an th{white-space:normal;min-width:62px;vertical-align:bottom}
 .an td:first-child,.an th:first-child{white-space:normal;min-width:88px;max-width:104px;font-size:11.5px;line-height:1.3}
 .an.nt tbody tr:last-child td{font-weight:400}
+.an.cm td,.an.cm th{padding:7px 6px;min-width:0;font-size:12px}
+.an.cm td:first-child,.an.cm th:first-child,.an.qt td:first-child,.an.qt th:first-child{min-width:56px;max-width:62px;white-space:normal;font-size:11.5px}
+.an.qt th{padding:7px 6px;min-width:0}
+.an.qt td{white-space:normal;text-align:left;font-size:11.5px;line-height:1.35;min-width:64px;padding:7px 5px;vertical-align:top}
+.an.qt td:first-child{font-weight:600}
+.mkt{margin:12px 0 4px;padding:9px 11px;border-radius:10px;font-size:12.5px;line-height:1.5;border:1px solid color-mix(in srgb,var(--warn) 55%,transparent);background:color-mix(in srgb,var(--warn) 10%,transparent);overflow-wrap:anywhere}
 .fa{display:inline-block;min-width:18px;text-align:center}.fa.f{color:var(--pos)}.fa.a{color:var(--neg)}
 
 .xa{color:var(--muted);font-style:italic}
+:root{--c2:#f47230;--c3:#00b894;--c4:#6a4ce2}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--c2:#e76624;--c3:#00a888;--c4:#9887ef}}
+:root[data-theme="dark"]{--c2:#e76624;--c3:#00a888;--c4:#9887ef}
+.ibg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 12px}
+.ib{text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:10px 12px;min-height:58px;font:inherit;cursor:pointer;display:flex;flex-direction:column;gap:2px;justify-content:center}
+.ib b{font-size:14px;line-height:1.3}.ib small{font-size:11.5px;color:var(--muted);line-height:1.3}
+.ib[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.ib[aria-pressed="true"] small{color:inherit;opacity:.88}
+.ib:last-child:nth-child(odd){grid-column:1/-1}
+.fcb{margin:10px 0 14px}
+.fcd{font-size:12.5px;color:var(--muted);margin:3px 0 4px;min-height:1.5em}
+.fcg{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;margin-bottom:6px}
+.fi{display:flex;align-items:center;gap:6px;font-size:12px;min-width:0}
+.fi i{flex:none;width:12px;height:3px;border-radius:2px}.fi i.bx{height:10px;width:10px;opacity:.45}
+.fi span{flex:1;min-width:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fi b{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+svg.fc{width:100%;height:auto;display:block;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+svg.fc text{font:10.5px var(--font);fill:var(--muted);font-variant-numeric:tabular-nums}
+.fmg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fmp{border:1px solid var(--line);border-radius:12px;padding:8px 8px 7px;background:var(--surface);min-width:0}
+.fmn{font-size:12px;font-weight:600;line-height:1.3;min-height:2.6em;overflow-wrap:anywhere}
+svg.fm{width:100%;height:auto;display:block}
+.fmv{display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:12px;font-variant-numeric:tabular-nums;margin-top:2px}.fmv b{font-size:13.5px}.fmv span{color:var(--muted);font-size:11px}
+.fms{font-size:11px;color:var(--muted)}
+.hb .hr{margin:8px 0}.hn{font-size:12.5px;line-height:1.3;overflow-wrap:anywhere}.hl{display:flex;align-items:center;gap:8px;margin-top:2px}
+.ht{flex:1;height:10px;border-radius:3px;background:color-mix(in srgb,var(--blue) 12%,transparent);overflow:hidden}.ht i{display:block;height:100%;background:var(--blue);border-radius:0 4px 4px 0}
+.hl b{min-width:64px;text-align:right;font-size:12.5px;font-variant-numeric:tabular-nums}
+.hc{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+.fo{display:flex;align-items:center;gap:8px;margin:6px 0}.fo span{flex:1;font-size:13px;min-width:0;overflow-wrap:anywhere}.fo input{width:76px;flex:none;min-height:40px;padding:6px 8px}.fo.fh b{width:76px;font-size:11.5px;color:var(--muted);text-align:center}.fo small{font-size:11px}
+.an.cm.w1 td:first-child,.an.cm.w1 th:first-child{min-width:92px;max-width:116px}
+.xlw.auto table.an.cm{min-width:100%}
 </style>
+</head>
+<body>
 
 <div id="app">
   <header class="top"><h1 id="ttl">SIP tracker</h1><span id="asof"></span></header>
@@ -193,6 +203,7 @@ details.sub{padding:8px 0}details.sub>summary{font-size:14px}
   <button class="tab" data-act="tab" data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></svg><span>Portfolio</span></button>
   <button class="tab" data-act="tab" data-tab="daily"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/></svg><span>Daily NAV</span></button>
   <button class="tab" data-act="tab" data-tab="monthly"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Monthly SIP</span></button>
+  <button class="tab" data-act="tab" data-tab="insights"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Analysis</span></button>
   <button class="tab" data-act="tab" data-tab="more"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>More</span></button>
 </div></nav>
 <div id="layer"></div>
@@ -474,12 +485,157 @@ const Calc=(function(){
     }
     return A;
   }
-  return{d2n,n2d,addDays,addYears,addMonths,todayStr,parseDate,num,round3,lastKey,ymd,fundStats,history,xirrAt,portfolio,ledger,analysis};
+  /* ---- Same SIP cash flows, if put in Bank FD / Post Office RD (quarterly compounding, pre-tax) ---- */
+  function cmpRate(x,d){x=parseFloat(x);return(isFinite(x)&&x>=0&&x<=30)?x:d;}
+  function compare(funds,navs,today,rates){
+    const fd=cmpRate(rates&&rates.fd,6.4),rd=cmpRate(rates&&rates.rd,6.7);
+    const q=(r,days)=>Math.pow(1+r/400,4*Math.max(0,days)/365);
+    const eff=r=>(Math.pow(1+r/400,4)-1)*100;
+    const P=portfolio(funds,navs,today);
+    const C={fd:fd,rd:rd,fdEff:eff(fd),rdEff:eff(rd),rows:[],tot:null,xirr:null,xirrShort:false,avgDays:0,spanDays:0};
+    const T={inv:0,mf:0,fd:0,rd:0},flows=[];let wd=0,wa=0,tMin=null,tMax=null;
+    P.rows.forEach(r=>{
+      const f=r.f,s=r.s;if(s.value==null)return;
+      const end=s.navDate||today,te=d2n(end);let vf=0,vr=0,inv=0;
+      (f.lots||[]).forEach(l=>{
+        const tl=d2n(l.date),days=te-tl;
+        vf+=l.amount*q(fd,days);vr+=l.amount*q(rd,days);inv+=l.amount;
+        wd+=l.amount*Math.max(0,days);wa+=l.amount;
+        flows.push({t:tl,a:-l.amount});if(tMin==null||tl<tMin)tMin=tl;
+      });
+      if(tMax==null||te>tMax)tMax=te;
+      flows.push({t:te,a:s.value});
+      C.rows.push({id:f.id,name:f.name,inv:inv,mf:s.value,fd:vf,rd:vr,vsFd:s.value-vf,vsRd:s.value-vr});
+      T.inv+=inv;T.mf+=s.value;T.fd+=vf;T.rd+=vr;
+    });
+    if(C.rows.length){
+      C.tot={inv:T.inv,mf:T.mf,fd:T.fd,rd:T.rd,
+        mfGain:T.mf-T.inv,fdGain:T.fd-T.inv,rdGain:T.rd-T.inv,
+        mfPct:T.inv>0?(T.mf-T.inv)/T.inv*100:null,fdPct:T.inv>0?(T.fd-T.inv)/T.inv*100:null,rdPct:T.inv>0?(T.rd-T.inv)/T.inv*100:null,
+        vsFd:T.mf-T.fd,vsRd:T.mf-T.rd,vsFdPct:T.fd>0?(T.mf-T.fd)/T.fd*100:null,vsRdPct:T.rd>0?(T.mf-T.rd)/T.rd*100:null};
+      C.avgDays=wa>0?wd/wa:0;C.spanDays=tMax-tMin;
+      if(C.spanDays>=XMIN){const x=xirrSolve(flows.map(z=>({t:z.t-tMin,a:z.a})));C.xirr=x==null?null:x*100;C.xirrShort=C.spanDays<365;}
+    }
+    return C;
+  }
+  /* ---- Future what-if projections. Assumption based: these are scenarios, NOT predictions. ---- */
+  function fcN(x,d,lo,hi){x=parseFloat(x);return(isFinite(x)&&x>=lo&&x<=hi)?x:d;}
+  function fcOpts(o){
+    o=o||{};
+    return{ret:fcN(o.ret,10,-20,40),spread:fcN(o.spread,4,0,25),vol:fcN(o.vol,15,1,60),infl:fcN(o.infl,6,0,25),
+      fd:fcN(o.fd,6.4,0,30),rd:fcN(o.rd,6.7,0,30),slab:fcN(o.slab,20,0,45),
+      stcg:fcN(o.stcg,20,0,50),ltcg:fcN(o.ltcg,12.5,0,50),exempt:fcN(o.exempt,125000,0,1e9),
+      months:Math.round(fcN(o.months,60,1,360)),paths:Math.round(fcN(o.paths,500,50,5000)),fpaths:Math.round(fcN(o.fpaths,300,50,3000)),seed:Math.round(fcN(o.seed,20261215,1,2147483647)),
+      over:(o.over&&typeof o.over==='object')?o.over:{},overV:(o.overV&&typeof o.overV==='object')?o.overV:{}};
+  }
+  /* rough risk class guessed from the fund NAME only (factor x the base volatility): a guess the user can override */
+  function fcCat(name){
+    const n=String(name||'').toLowerCase();
+    if(/small/.test(n))return['Small cap',1.5];
+    if(/\bmid|midcap/.test(n))return['Mid cap',1.2];
+    if(/hybrid|balanced|arbitrage|equity savings|dynamic asset|multi asset/.test(n))return['Hybrid',0.65];
+    if(/infra|health|pharma|technolog|banking|financial services|psu|consumption|manufactur|energy|thematic|sector|automobile|realty|defen|commodit|digital|innovation/.test(n))return['Sector/Thematic',1.3];
+    if(/large|blue ?chip|nifty 50|sensex|top 100/.test(n))return['Large cap',0.85];
+    if(/flexi|multi|focus|value|contra|elss|tax/.test(n))return['Flexi/Multi cap',1.0];
+    return['Other',1.0];
+  }
+  const fcMg=R=>Math.pow(1+R/100,1/12)-1;
+  const fcStepF=(step,t)=>Math.pow(1+(step||0)/100,Math.floor((t-1)/12));
+  function fcPathG(v0,sip,g,n,step){const a=[v0];let v=v0;for(let t=1;t<=n;t++){v=(v+sip*fcStepF(step,t))*(1+g);a.push(v);}return a;}
+  function fcPath(v0,sip,R,n,step){return fcPathG(v0,sip,fcMg(R),n,step);}
+  function fcInv(i0,sip,n,step){const a=[i0];let v=i0;for(let t=1;t<=n;t++){v+=sip*fcStepF(step,t);a.push(v);}return a;}
+  function fcSip(f){const s=+f.sipAmount;if(s>0)return s;const l=(f.lots||[]).slice().sort((a,b)=>a.date<b.date?-1:1);return l.length?(+l[l.length-1].amount||0):0;}
+  function needSip(v0,R,n,target){const g=fcMg(R),f=Math.pow(1+g,n),A=g===0?n:(f-1)/g*(1+g);return Math.max(0,(target-v0*f)/A);}
+  function monthsTo(v0,sip,R,target,step,cap){if(v0>=target)return 0;const g=fcMg(R);let v=v0;for(let t=1;t<=cap;t++){v=(v+sip*fcStepF(step,t))*(1+g);if(v>=target)return t;}return null;}
+  function fcRng(seed){let a=seed>>>0;return function(){a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
+  /* seeded Monte Carlo of monthly log-returns (lognormal): same inputs always give the same picture */
+  function fcMC(v0,sip,R,vol,n,paths,seed,invArr,refs){
+    const rnd=fcRng(seed),s=vol/100,sm=s/Math.sqrt(12),mu=(Math.log(1+R/100)-s*s/2)/12;
+    const all=new Float64Array(paths*(n+1));
+    for(let p=0;p<paths;p++){
+      let v=v0;all[p*(n+1)]=v;
+      for(let t=1;t<=n;t++){
+        const u=rnd()||1e-12,z=Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*rnd());
+        v=(v+sip)*Math.exp(mu+sm*z);all[p*(n+1)+t]=v;
+      }
+    }
+    const q=[0.1,0.25,0.5,0.75,0.9],out={p10:[],p25:[],p50:[],p75:[],p90:[]},keys=['p10','p25','p50','p75','p90'],col=new Float64Array(paths);
+    for(let t=0;t<=n;t++){
+      for(let p=0;p<paths;p++)col[p]=all[p*(n+1)+t];
+      const srt=Float64Array.from(col).sort();
+      q.forEach((x,i)=>out[keys[i]].push(srt[Math.floor(x*(paths-1))]));
+    }
+    const fin=[];for(let p=0;p<paths;p++)fin.push([all[p*(n+1)+n],p]);
+    fin.sort((a,b)=>a[0]-b[0]);
+    const mid=fin[Math.floor((paths-1)/2)][1];
+    out.sample=Array.from(all.subarray(mid*(n+1),mid*(n+1)+n+1));
+    const hs=[12,36,60].filter(h=>h<=n);if(hs.indexOf(n)<0)hs.push(n);
+    out.prob={h:hs,loss:[],beatFd:[],beatRd:[]};
+    hs.forEach(h=>{
+      let l=0,bf=0,br=0;
+      for(let p=0;p<paths;p++){const v=all[p*(n+1)+h];if(v<invArr[h])l++;if(refs&&v>refs.fd[h])bf++;if(refs&&v>refs.rd[h])br++;}
+      out.prob.loss.push(l/paths*100);out.prob.beatFd.push(bf/paths*100);out.prob.beatRd.push(br/paths*100);
+    });
+    out.paths=paths;
+    return out;
+  }
+  function future(funds,navs,today,opts){
+    const o=fcOpts(opts),n=o.months,P=portfolio(funds,navs,today),rows=[];
+    const z=()=>new Array(n+1).fill(0),add=(a,b)=>{for(let i=0;i<=n;i++)a[i]+=b[i];};
+    const tot={invested:z(),low:z(),base:z(),high:z()};
+    let v0=0,i0=0,sip=0,wR=0;
+    P.rows.forEach(r=>{
+      const f=r.f,s=r.s;if(s.value==null)return;
+      const sp=fcSip(f),R=fcN(o.over[f.id],o.ret,-20,40);
+      const cat=fcCat(f.name),vol=fcN(o.overV[f.id],Math.min(80,Math.max(1,o.vol*cat[1])),1,80);
+      const row={id:f.id,name:f.name,v0:s.value,inv0:s.invested,sip:sp,R:R,cat:cat[0],vol:vol,
+        low:fcPath(s.value,sp,R-o.spread,n),base:fcPath(s.value,sp,R,n),high:fcPath(s.value,sp,R+o.spread,n),invested:fcInv(s.invested,sp,n)};
+      row.mc=fcMC(s.value,sp,R,vol,n,o.fpaths,o.seed+7+rows.length*101,row.invested,null);
+      rows.push(row);add(tot.invested,row.invested);add(tot.low,row.low);add(tot.base,row.base);add(tot.high,row.high);
+      v0+=s.value;i0+=s.invested;sip+=sp;wR+=s.value*R;
+    });
+    if(!rows.length)return null;
+    const Rb=v0>0?wR/v0:o.ret;
+    const K=compare(funds,navs,today,{fd:o.fd,rd:o.rd});
+    const gF=Math.pow(1+o.fd/400,4/12)-1,gR=Math.pow(1+o.rd/400,4/12)-1;
+    tot.fd=fcPathG(K.tot?K.tot.fd:i0,sip,gF,n);tot.rd=fcPathG(K.tot?K.tot.rd:i0,sip,gR,n);
+    tot.real=tot.base.map((v,t)=>v/Math.pow(1+o.infl/100,t/12));
+    const mc=fcMC(v0,sip,Rb,o.vol,n,o.paths,o.seed,tot.invested,{fd:tot.fd,rd:tot.rd});
+    return{o:o,n:n,rows:rows,v0:v0,inv0:i0,sip:sip,Rb:Rb,tot:tot,mc:mc,K:K};
+  }
+  function fcGoal(F,target,years){
+    const n=Math.max(1,Math.min(480,Math.round(years*12))),sp=F.o.spread,Rs={low:F.Rb-sp,base:F.Rb,high:F.Rb+sp};
+    const G={target:target,years:years,n:n,cur:F.sip,need:{},months:{},reach:{}};
+    ['low','base','high'].forEach(k=>{
+      G.need[k]=needSip(F.v0,Rs[k],n,target);
+      G.months[k]=monthsTo(F.v0,F.sip,Rs[k],target,0,600);
+      G.reach[k]=fcPath(F.v0,F.sip,Rs[k],n)[n];
+    });
+    return G;
+  }
+  function fcWhatIf(F){
+    const n=F.n,list=[['stop',0,0],['half',0.5,0],['same',1,0],['up25',1.25,0],['double',2,0],['s5',1,5],['s10',1,10]];
+    return list.map(a=>{const sp=F.sip*a[1],p=fcPath(F.v0,sp,F.Rb,n,a[2]),iv=fcInv(F.inv0,sp,n,a[2]);
+      return{k:a[0],mul:a[1],step:a[2],sip:sp,final:p[n],invested:iv[n],gain:p[n]-iv[n]};});
+  }
+  function fcTax(F){
+    const o=F.o,n=F.n,g=fcMg(F.Rb),res={};
+    let ltG=F.v0*Math.pow(1+g,n)-F.inv0,stG=0;
+    if(n<12){stG=ltG;ltG=0;}
+    for(let t=1;t<=n;t++){
+      const gr=F.sip*(Math.pow(1+g,n-t+1)-1);
+      if(n-t+1<=12)stG+=gr;else ltG+=gr;
+    }
+    const stT=Math.max(0,stG)*o.stcg/100,ltT=Math.max(0,ltG-o.exempt)*o.ltcg/100,fin=F.tot.base[n],inv=F.tot.invested[n];
+    res.mf={final:fin,gain:fin-inv,st:stG,lt:ltG,stTax:stT,ltTax:ltT,tax:stT+ltT,net:fin-stT-ltT};
+    ['fd','rd'].forEach(k=>{const v=F.tot[k][n],gn=v-inv,tx=Math.max(0,gn)*o.slab/100;res[k]={final:v,gain:gn,tax:tx,net:v-tx};});
+    res.inv=inv;return res;
+  }
+  future.path=fcPath;future.inv=fcInv;future.needSip=needSip;future.monthsTo=monthsTo;future.goal=fcGoal;future.whatIf=fcWhatIf;future.tax=fcTax;future.opts=fcOpts;future.cat=fcCat;future.mg=fcMg;
+  return{d2n,n2d,addDays,addYears,addMonths,todayStr,parseDate,num,round3,lastKey,ymd,fundStats,history,xirrAt,portfolio,ledger,analysis,compare,future};
 })();
 /*CALC-END*/
-</script>
 
-<script>
 (function(){
 'use strict';
 const C=Calc;
@@ -725,6 +881,304 @@ function rcIdx(svg,ev){
   return Math.max(0,Math.min(n-1,Math.floor((x-L)/(W-L-R)*n)));
 }
 
+/* ---------- Analysis tab: what-if projections (assumption based, NOT predictions) ---------- */
+const APP_VER='1.1',APP_VER_DATE='15 Dec 2026';
+const FU_IDS={fuRet:'ret',fuSpr:'spread',fuVol:'vol',fuInf:'infl',fuSlab:'slab',fuGoal:'goal',fuYrs:'yrs'};
+const FUT_NUM={ret:[-20,40,10],spread:[0,25,4],vol:[1,60,15],infl:[0,25,6],slab:[0,45,20],goal:[1000,1e9,1000000],yrs:[1,40,10]};
+function futS(){
+  if(UI.futS)return UI.futS;
+  const r={over:{},overV:{}};Object.keys(FUT_NUM).forEach(k=>{r[k]=FUT_NUM[k][2];});
+  try{
+    const j=JSON.parse(localStorage.getItem('sip_fut')||'null');
+    if(j&&typeof j==='object'){
+      Object.keys(FUT_NUM).forEach(k=>{const x=+j[k];if(j[k]!=null&&isFinite(x)&&x>=FUT_NUM[k][0]&&x<=FUT_NUM[k][1])r[k]=x;});
+      if(j.over&&typeof j.over==='object')Object.keys(j.over).forEach(id=>{const x=+j.over[id];if(isFinite(x)&&x>=-20&&x<=40)r.over[id]=x;});
+      if(j.overV&&typeof j.overV==='object')Object.keys(j.overV).forEach(id=>{const x=+j.overV[id];if(isFinite(x)&&x>=1&&x<=80)r.overV[id]=x;});
+    }
+  }catch(e){}
+  UI.futS=r;return r;
+}
+function futSave(){try{localStorage.setItem('sip_fut',JSON.stringify(futS()));}catch(e){}}
+function futPut(k,v){
+  const r=futS(),d=FUT_NUM[k],s=String(v).trim(),x=parseFloat(s.replace(',','.'));
+  if(!d)return;
+  if(s==='')r[k]=d[2];else if(isFinite(x)&&x>=d[0]&&x<=d[1])r[k]=Math.round(x*100)/100;
+  futSave();
+}
+function futOver(id,v){
+  const r=futS(),s=String(v).trim(),x=parseFloat(s.replace(',','.'));
+  if(s===''||!isFinite(x)||x<-20||x>40)delete r.over[id];else r.over[id]=Math.round(x*100)/100;
+  futSave();
+}
+function futOverV(id,v){
+  const r=futS(),s=String(v).trim(),x=parseFloat(s.replace(',','.'));
+  if(s===''||!isFinite(x)||x<1||x>80)delete r.overV[id];else r.overV[id]=Math.round(x*100)/100;
+  futSave();
+}
+function futOpts(){const r=futS(),c=cmpRates();return{ret:r.ret,spread:r.spread,vol:r.vol,infl:r.infl,slab:r.slab,fd:c.fd,rd:c.rd,over:r.over,overV:r.overV};}
+
+/* chart helpers (plain SVG/HTML, no library) */
+function crv(v){
+  const a=Math.abs(v),s=v<0?'-':'';
+  if(a>=1e7)return s+'₹'+(+(a/1e7).toFixed(a>=1e8?0:2))+' Cr';
+  if(a>=1e5)return s+'₹'+(+(a/1e5).toFixed(a>=1e6?1:2))+' L';
+  if(a>=1e3)return s+'₹'+(+(a/1e3).toFixed(1))+'K';
+  return s+'₹'+Math.round(a);
+}
+function niceStep(x){const e=Math.pow(10,Math.floor(Math.log10(x))),m=x/e;return(m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10)*e;}
+function fcTitles(today,N){const a=[];for(let i=0;i<N;i++){a.push(i===0?'ಈಗ · '+fmtDate(today):monthLabel(C.addMonths(today,i))+' · '+(i%12===0?(i/12)+' ವರ್ಷ ನಂತರ':i+' ತಿಂಗಳ ನಂತರ'));}return a;}
+function fcTicks(N){const n=N-1,st=12*Math.max(1,Math.ceil(n/12/6)),a=[];for(let i=0;i<=n;i+=st)a.push([i,i===0?'ಈಗ':(i/12)+'ವ']);return a;}
+const FC_INV={name:'ಹೂಡಿಕೆ',col:'var(--muted)',w:1.5,dash:'5 4'};
+function fcLine(o){
+  const W=360,H=o.h||200,L=50,R=10,T=8,B=H-22,pw=W-L-R,N=o.series[0].v.length,f1=v=>v.toFixed(1);
+  let mx=0;
+  o.series.forEach(s=>s.v.forEach(x=>{if(x>mx)mx=x;}));
+  (o.bands||[]).forEach(b=>b.hi.forEach(x=>{if(x>mx)mx=x;}));
+  if(o.hline&&o.hline.v>mx)mx=o.hline.v;
+  if(!(mx>0))mx=1;
+  const st=niceStep(mx/4),top=Math.ceil(mx/st-1e-9)*st;
+  const X=i=>L+pw*i/(N-1),Y=v=>T+(top-v)/top*(B-T);
+  let g='';
+  for(let v=0;v<=top+st*1e-6;v+=st){const y=Y(v);g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+f1(y)+'" y2="'+f1(y)+'" stroke="var(--line)" stroke-width="1"/><text x="'+(L-6)+'" y="'+f1(y+3.5)+'" text-anchor="end">'+esc(v===0?'₹0':crv(v))+'</text>';}
+  (o.bands||[]).forEach(b=>{
+    let d='';for(let i=0;i<N;i++)d+=(i?'L':'M')+f1(X(i))+' '+f1(Y(b.hi[i]))+' ';
+    for(let i=N-1;i>=0;i--)d+='L'+f1(X(i))+' '+f1(Y(b.lo[i]))+' ';
+    g+='<path d="'+d+'Z" fill="'+b.col+'" fill-opacity="'+b.op+'"/>';
+  });
+  if(o.hline){const y=Y(o.hline.v);g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+f1(y)+'" y2="'+f1(y)+'" stroke="'+o.hline.col+'" stroke-width="1.5" stroke-dasharray="2 4" stroke-linecap="round"/><text x="'+(L+4)+'" y="'+f1(Math.max(T+9,y-4))+'">'+esc(o.hline.label)+'</text>';}
+  o.series.forEach(s=>{
+    if(s.line===false)return;
+    let d='';for(let i=0;i<N;i++)d+=(i?'L':'M')+f1(X(i))+' '+f1(Y(s.v[i]))+' ';
+    g+='<path d="'+d+'" fill="none" stroke="'+s.col+'" stroke-width="'+(s.w||2)+'"'+(s.dash?' stroke-dasharray="'+s.dash+'"':'')+(s.op?' stroke-opacity="'+s.op+'"':'')+' stroke-linejoin="round" stroke-linecap="round"/>';
+  });
+  (o.ticks||fcTicks(N)).forEach((t,k,a)=>{g+='<text x="'+f1(X(t[0]))+'" y="'+(H-6)+'" text-anchor="'+(k===0?'start':(k===a.length-1&&t[0]===N-1?'end':'middle'))+'">'+esc(t[1])+'</text>';});
+  g+='<line class="fcx" y1="'+T+'" y2="'+B+'" stroke="var(--muted)" stroke-width="1" opacity=".6" style="display:none"/><rect x="0" y="0" width="'+W+'" height="'+H+'" fill="transparent"/>';
+  const rd=o.rd,data=JSON.stringify({t:o.tt,v:rd.map(r=>r.v.map(x=>Math.round(x)))});
+  const last=N-1;
+  const label=o.title+'. '+rd.map(r=>r.name+' '+inr(r.v[last],0)).join(', ')+' ('+o.tt[last]+'). Drag or use arrow keys to read other months.';
+  const svg='<svg class="fc" viewBox="0 0 '+W+' '+H+'" role="img" tabindex="0" aria-label="'+esc(label)+'" data-w="'+W+'" data-l="'+L+'" data-r="'+R+'" data-n="'+N+'" data-d="'+esc(data)+'">'+g+'</svg>';
+  const rdh='<div class="fcg">'+rd.map(r=>'<div class="fi"><i class="'+(r.box?'bx':'')+'" style="background:'+r.col+'"></i><span>'+esc(r.name)+'</span><b>'+inr(r.v[last],0)+'</b></div>').join('')+'</div>';
+  return'<div class="fcb"><div class="rct"><b>'+esc(o.title)+'</b></div><div class="fcd">'+esc(o.tt[last])+'</div>'+rdh+svg+'<p class="muted xlnote" style="margin:2px 0 0">ವ = ವರ್ಷ · ₹ L = ಲಕ್ಷ · Cr = ಕೋಟಿ · ಗ್ರಾಫ್ ಮೇಲೆ ಬೆರಳಿಟ್ಟು ಎಳೆದರೆ ಆ ತಿಂಗಳ ಮೊತ್ತ ಕಾಣುತ್ತದೆ.</p></div>';
+}
+function fcSet(svg,i){
+  let d;try{d=JSON.parse(svg.getAttribute('data-d'));}catch(e){return;}
+  const N=d.t.length;i=Math.max(0,Math.min(N-1,i));
+  const W=+svg.dataset.w,L=+svg.dataset.l,R=+svg.dataset.r,x=L+(W-L-R)*i/(N-1);
+  svg.dataset.i=i;
+  const cx=svg.querySelector('.fcx');if(cx){cx.setAttribute('x1',x);cx.setAttribute('x2',x);cx.style.display='';}
+  const box=svg.closest('.fcb');if(!box)return;
+  box.querySelector('.fcd').textContent=d.t[i];
+  box.querySelectorAll('.fi b').forEach((b,k)=>{b.textContent=inr(d.v[k][i],0);});
+}
+function fcIdx(svg,ev){const r=svg.getBoundingClientRect(),W=+svg.dataset.w,L=+svg.dataset.l,R=+svg.dataset.r,N=+svg.dataset.n,x=(ev.clientX-r.left)/r.width*W;return Math.round((x-L)/(W-L-R)*(N-1));}
+function fcMini(o){
+  const W=170,H=80,L=4,R=4,T=6,B=H-6,pw=W-L-R,N=o.base.length,f1=v=>v.toFixed(1);
+  let mx=0;[o.hi,o.base,o.invested,o.sample].forEach(a=>a.forEach(x=>{if(x>mx)mx=x;}));
+  if(!(mx>0))mx=1;mx*=1.05;
+  const X=i=>L+pw*i/(N-1),Y=v=>T+(1-v/mx)*(B-T),path=a=>a.map((v,i)=>(i?'L':'M')+f1(X(i))+' '+f1(Y(v))).join(' ');
+  const band=o.hi.map((v,i)=>(i?'L':'M')+f1(X(i))+' '+f1(Y(v))).join(' ')+' '+o.lo.slice().reverse().map((v,k)=>'L'+f1(X(N-1-k))+' '+f1(Y(v))).join(' ')+'Z';
+  return'<svg class="fm" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(o.label)+'"><line x1="'+L+'" x2="'+(W-R)+'" y1="'+B+'" y2="'+B+'" stroke="var(--line)"/>'+
+    '<path d="'+band+'" fill="var(--blue)" fill-opacity=".14"/>'+
+    '<path d="'+path(o.invested)+'" fill="none" stroke="var(--muted)" stroke-width="1.25" stroke-dasharray="4 3"/>'+
+    '<path d="'+path(o.sample)+'" fill="none" stroke="var(--ink)" stroke-width="1" stroke-opacity=".6" stroke-linejoin="round"/>'+
+    '<path d="'+path(o.base)+'" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'+
+    '<circle cx="'+f1(X(N-1))+'" cy="'+f1(Y(o.base[N-1]))+'" r="3.5" fill="var(--blue)" stroke="var(--surface)" stroke-width="1.5"/></svg>';
+}
+function hbars(rows,fmt){
+  const m=Math.max.apply(null,rows.map(r=>r.v))||1;
+  return'<div class="hb">'+rows.map(r=>'<div class="hr"><div class="hn">'+esc(r.name)+'</div><div class="hl"><div class="ht"><i style="width:'+Math.max(1,Math.max(0,r.v)/m*100).toFixed(1)+'%"></i></div><b>'+fmt(r.v)+'</b></div></div>').join('')+'</div>';
+}
+function ftbl(head,rows,xc){
+  return'<div class="xlw auto" role="region"><table class="xl an nt cm'+(xc?' '+xc:'')+'"><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+const fnm=x=>{const n=String(x.name||'').replace(/\s+(Fund\s+)?(Direct\s+)?(Plan\s+)?(-\s*)?(Growth|IDCW)\b.*$/i,'').replace(/\s+Fund$/i,'').trim();return n||x.name;};
+const yearsOf=n=>{const a=[];for(let m=12;m<=n;m+=12)a.push(m);if(!a.length||a[a.length-1]!==n)a.push(n);return a;};
+const yrLbl=m=>m%12===0?(m/12)+' ವರ್ಷ':m+' ತಿಂಗಳು';
+const lk=v=>num(v/1e5,2);
+const aboutNote=t=>'<p class="muted xlnote">'+t+'</p>';
+const secH=t=>'<div class="sec"><h2>'+t+'</h2></div>';
+
+function insProj(F){
+  const n=F.n,T=F.tot,o=F.o,tt=fcTitles(F.today,n+1),gain=T.base[n]-T.invested[n];
+  let h=secH(yrLbl(n)+'ಲ್ಲಿ ಹೇಗಿರಬಹುದು (ಸನ್ನಿವೇಶಗಳು)');
+  h+='<p class="muted" style="margin:0 0 8px;font-size:13px">ಈಗಿನ ಮೌಲ್ಯ <b>'+inr(F.v0,0)+'</b>, ಪ್ರತಿ ತಿಂಗಳ SIP <b>'+inr(F.sip,0)+'</b> (ಎಲ್ಲ funds ಒಟ್ಟು) ಹೀಗೆಯೇ ಮುಂದುವರಿದರೆ. ವಾರ್ಷಿಕ ಲಾಭ: ಕಡಿಮೆ <b>'+num(F.Rb-o.spread,1)+'%</b> · ಮಧ್ಯಮ <b>'+num(F.Rb,1)+'%</b> · ಹೆಚ್ಚು <b>'+num(F.Rb+o.spread,1)+'%</b> ಎಂದು ಊಹೆ.</p>';
+  h+='<div class="kv">'+cell(yrLbl(n)+' ನಂತರ (ಮಧ್ಯಮ)',inr(T.base[n],0),'ಹೂಡಿಕೆ '+inr(T.invested[n],0))+cell('ಅಂದಾಜು ಲಾಭ (ಮಧ್ಯಮ)','<span class="'+cls(gain)+'">'+sInr(gain,0)+'</span>',pct(gain/T.invested[n]*100))+
+    cell('ಕಡಿಮೆ ಸನ್ನಿವೇಶ',inr(T.low[n],0),sInr(T.low[n]-T.invested[n],0))+cell('ಹೆಚ್ಚು ಸನ್ನಿವೇಶ',inr(T.high[n],0),sInr(T.high[n]-T.invested[n],0))+'</div>';
+  h+=fcLine({title:'ಹೂಡಿಕೆ vs ಅಂದಾಜು ಮೌಲ್ಯ',tt:tt,
+    bands:[{lo:T.low,hi:T.high,col:'var(--blue)',op:.15}],
+    series:[Object.assign({v:T.invested},FC_INV),{name:'ಮಧ್ಯಮ',col:'var(--blue)',w:2.25,v:T.base}],
+    rd:[Object.assign({v:T.invested},FC_INV),{name:'ಕಡಿಮೆ',col:'var(--blue)',box:true,v:T.low},{name:'ಮಧ್ಯಮ',col:'var(--blue)',v:T.base},{name:'ಹೆಚ್ಚು',col:'var(--blue)',box:true,v:T.high}]});
+  h+=secH('ವರ್ಷವಾರು ಮೊತ್ತ');
+  h+=ftbl(['ಅವಧಿ','ಹೂಡಿಕೆ','ಕಡಿಮೆ','ಮಧ್ಯಮ','ಹೆಚ್ಚು'],yearsOf(n).map(m=>[yrLbl(m),num(T.invested[m],0),num(T.low[m],0),'<b>'+num(T.base[m],0)+'</b>',num(T.high[m],0)]));
+  h+=aboutNote('ನೆರಳಿನ ಪಟ್ಟಿ = ಕಡಿಮೆ ಮತ್ತು ಹೆಚ್ಚು ಸನ್ನಿವೇಶಗಳ ನಡುವಿನ ಜಾಗ. ನಿಜವಾದ ಮೌಲ್ಯ ಇದರ ಹೊರಗೂ ಹೋಗಬಹುದು. ಲೆಕ್ಕ: ಪ್ರತಿ ತಿಂಗಳ ಆರಂಭದಲ್ಲಿ SIP ಹಾಕಿ, ತಿಂಗಳ ಲಾಭ = (1 + ವಾರ್ಷಿಕ%)<sup>1/12</sup> − 1.');
+  return h;
+}
+function insMC(F){
+  const n=F.n,T=F.tot,M=F.mc,tt=fcTitles(F.today,n+1);
+  let h=secH('ಏರಿಳಿತದ ಸಾಧ್ಯತೆ · ಏರುವ-ಇಳಿಯುವ ದಾರಿ');
+  h+='<p class="muted" style="margin:0 0 8px;font-size:13px">ಮಾರುಕಟ್ಟೆ ನೇರ ರೇಖೆಯಲ್ಲಿ ಹೋಗುವುದಿಲ್ಲ. ವಾರ್ಷಿಕ ಏರಿಳಿತ <b>'+num(F.o.vol,0)+'%</b> ಎಂದು ಊಹಿಸಿ, <b>'+M.paths+'</b> ಕಾಲ್ಪನಿಕ ದಾರಿಗಳನ್ನು ಓಡಿಸಿದ್ದೇನೆ (ಪ್ರತಿ ಬಾರಿಯೂ ಒಂದೇ ಫಲಿತಾಂಶ ಬರುತ್ತದೆ).</p>';
+  h+=fcLine({title:'ಸಾಧ್ಯ ಮೌಲ್ಯದ ಹರವು',h:210,tt:tt,
+    bands:[{lo:M.p10,hi:M.p90,col:'var(--blue)',op:.13},{lo:M.p25,hi:M.p75,col:'var(--blue)',op:.22}],
+    series:[Object.assign({v:T.invested},FC_INV),{name:'ಉದಾಹರಣೆ ದಾರಿ',col:'var(--ink)',w:1.1,op:.7,v:M.sample},{name:'ಮಧ್ಯ',col:'var(--blue)',w:2.25,v:M.p50}],
+    rd:[Object.assign({v:T.invested},FC_INV),{name:'ಕೆಳ 10% ಗಡಿ',col:'var(--blue)',box:true,v:M.p10},{name:'ಮಧ್ಯ (50%)',col:'var(--blue)',v:M.p50},{name:'ಮೇಲಿನ 10% ಗಡಿ',col:'var(--blue)',box:true,v:M.p90},{name:'ಉದಾಹರಣೆ ದಾರಿ',col:'var(--ink)',v:M.sample}]});
+  h+=aboutNote('ಕಪ್ಪು ತೆಳು ಗೆರೆ = ಕಾಲ್ಪನಿಕ ದಾರಿಗಳಲ್ಲಿ ಒಂದು ಉದಾಹರಣೆ (ಇದೇ ದಾರಿಯಲ್ಲಿ ಹೋಗುತ್ತದೆ ಎಂದು ಅಲ್ಲ). ಗಾಢ ನೀಲಿ ಪಟ್ಟಿ = ಮಧ್ಯದ 50% ದಾರಿಗಳು; ತಿಳಿ ಪಟ್ಟಿ = 80% ದಾರಿಗಳು.');
+  h+=secH('ಸಾಧ್ಯತೆಗಳ ಲೆಕ್ಕ');
+  const P=M.prob;
+  h+=ftbl(['ಅವಧಿ','ಹೂಡಿಕೆಗಿಂತ<br>ಕಡಿಮೆ','FD ಗಿಂತ<br>ಹೆಚ್ಚು','RD ಗಿಂತ<br>ಹೆಚ್ಚು','ಹರವು L<br>(10–90%)'],P.h.map((m,k)=>[yrLbl(m),num(P.loss[k],0)+'%',num(P.beatFd[k],0)+'%',num(P.beatRd[k],0)+'%',lk(M.p10[m])+'–<br>'+lk(M.p90[m])]));
+  h+=aboutNote('"ಹೂಡಿಕೆಗಿಂತ ಕಡಿಮೆ" = ಆ ಅವಧಿಯಲ್ಲಿ ಮೌಲ್ಯ ಹಾಕಿದ ಹಣಕ್ಕಿಂತ ಕಡಿಮೆ ಇರುವ ಸಾಧ್ಯತೆ; "FD/RD ಗಿಂತ ಹೆಚ್ಚು" = ಅದೇ ಹಣ FD/RD ಯಲ್ಲಿ ಇದ್ದಿದ್ದರೆ ಬರುತ್ತಿದ್ದದ್ದಕ್ಕಿಂತ ಹೆಚ್ಚು ಬರುವ ಸಾಧ್ಯತೆ; ಹರವು = ಮೌಲ್ಯ ₹ ಲಕ್ಷ ಗಳಲ್ಲಿ. ಎಲ್ಲವೂ '+M.paths+' ಕಾಲ್ಪನಿಕ ದಾರಿಗಳಲ್ಲಿ ಎಷ್ಟು % ದಾರಿಗಳಲ್ಲಿ ಹಾಗಾಯಿತು ಎಂಬ ಲೆಕ್ಕ. ಇದು ಭವಿಷ್ಯದ ಭರವಸೆ ಅಲ್ಲ. ಏರಿಳಿತ ಹೆಚ್ಚು ಎಂದು ಊಹಿಸಿದರೆ ಪಟ್ಟಿ ಅಗಲವಾಗುತ್ತದೆ (ಊಹೆಗಳು ವಿಭಾಗದಲ್ಲಿ ಬದಲಿಸಬಹುದು). ಅವಧಿ ಹೆಚ್ಚಿದಂತೆ "ನಷ್ಟ" ಸಾಧ್ಯತೆ ಸಾಮಾನ್ಯವಾಗಿ ಕಡಿಮೆಯಾಗುತ್ತದೆ.');
+  return h;
+}
+function insFund(F){
+  const n=F.n,rows=F.rows.slice().sort((a,b)=>b.base[n]-a.base[n]);
+  let h=secH('Fund ಪ್ರತ್ಯೇಕ · '+yrLbl(n)+' ಅಂದಾಜು');
+  h+='<p class="muted" style="margin:0 0 8px;font-size:13px">ನೀಲಿ ಗೆರೆ = ಮಧ್ಯಮ ಅಂದಾಜು · ನೆರಳು = 80% ಸಾಧ್ಯ ಹರವು (fund ನ ಏರಿಳಿತ ಆಧಾರಿತ) · ಕಪ್ಪು ತೆಳು ಗೆರೆ = ಒಂದು ಉದಾಹರಣೆ ಏರು-ಇಳಿ ದಾರಿ · ಚುಕ್ಕೆ ಗೆರೆ = ಹೂಡುವ ಮೊತ್ತ. ಪ್ರತಿ ಚಿತ್ರಕ್ಕೆ ಬೇರೆ ಅಳತೆ (scale).</p>';
+  h+='<div class="fmg">'+rows.map(r=>{
+    const mult=r.invested[n]>0?r.base[n]/r.invested[n]:null;
+    return'<div class="fmp"><div class="fmn">'+esc(fnm(r))+'</div>'+fcMini({lo:r.mc.p10,hi:r.mc.p90,base:r.base,sample:r.mc.sample,invested:r.invested,label:fnm(r)+': '+yrLbl(n)+' ನಂತರ ಮಧ್ಯಮ '+inr(r.base[n],0)})+
+      '<div class="fmv"><b>'+inr(r.base[n],0)+'</b><span>'+(mult?num(mult,2)+'× ಹೂಡಿಕೆ':'')+'</span></div><div class="fms">'+esc(r.cat)+' · ಲಾಭ ಊಹೆ '+num(r.R,1)+'%'+(F.o.over[r.id]!=null?' ✎':'')+'</div><div class="fms">ಏರಿಳಿತ ≈ '+num(r.vol,0)+'%'+(F.o.overV[r.id]!=null?' ✎':'')+' · SIP '+inr(r.sip,0)+'</div></div>';}).join('')+'</div>';
+  h+=secH(yrLbl(n)+' ನಂತರದ ಮಧ್ಯಮ ಮೌಲ್ಯ (ದೊಡ್ಡದರಿಂದ ಚಿಕ್ಕದಕ್ಕೆ)');
+  h+=hbars(rows.map(r=>({name:fnm(r),v:r.base[n]})),v=>crv(v));
+  h+=secH('Fund ವಾರು ಟೇಬಲ್ (₹)');
+  h+=ftbl(['Fund','ಈಗ','ಕೆಳ 10%','ಮಧ್ಯಮ','ಮೇಲಿನ 10%'],rows.map(r=>[esc(fnm(r)),num(r.v0,0),num(r.mc.p10[n],0),'<b>'+num(r.base[n],0)+'</b>',num(r.mc.p90[n],0)]).concat([['ಒಟ್ಟು',num(F.v0,0),num(F.mc.p10[n],0),'<b>'+num(F.tot.base[n],0)+'</b>',num(F.mc.p90[n],0)]]),'w1');
+  h+=aboutNote('ಕೆಳ/ಮೇಲಿನ 10% = ಆ fund ನ ಕಾಲ್ಪನಿಕ ದಾರಿಗಳಲ್ಲಿ 10 ರಲ್ಲಿ 1 ದಾರಿ ಅದಕ್ಕಿಂತ ಕೆಳಗೆ / ಮೇಲೆ ಹೋಗುತ್ತದೆ. "ಒಟ್ಟು" ಸಾಲಿನ ಹರವು ಇಡೀ portfolio ಗೆ ಬೇರೆ ಲೆಕ್ಕ (fund ಗಳ ಮೊತ್ತ ಅಲ್ಲ).');
+  h+=aboutNote('<b>ಏರಿಳಿತ</b>: fund ನ ಹೆಸರಿನಿಂದ ಅಂದಾಜಿಸಿದ ವರ್ಗ (Small cap ಹೆಚ್ಚು, Large cap/Hybrid ಕಡಿಮೆ ಏರಿಳಿತ) × ನಿಮ್ಮ ಏರಿಳಿತ % . ವರ್ಗ ತಪ್ಪಾಗಿದ್ದರೆ ಊಹೆಗಳು → Fund ವಾರು ನಲ್ಲಿ ಬದಲಿಸಿ. <b>ಲಾಭದ ಊಹೆ</b> ಎಲ್ಲ funds ಗೂ ಒಂದೇ (ಬದಲಿಸದಿದ್ದರೆ) — ಯಾವ fund ಹೆಚ್ಚು ಲಾಭ ಕೊಡುತ್ತದೆ ಎಂದು ಈ app ಗೆ ಗೊತ್ತಿಲ್ಲ. ✎ = ನೀವು ಬದಲಿಸಿದ್ದು.');
+  return h;
+}
+function insAlloc(F,today){
+  const n=F.n,A=C.analysis(S.funds,S.navs,S.xirr,today),rows=F.rows.slice(),v0=F.v0,vn=F.tot.base[n];
+  rows.sort((a,b)=>b.v0-a.v0);
+  let h=secH('ಹಂಚಿಕೆ · ಯಾವ fund ಗೆ ಎಷ್ಟು %');
+  h+='<p class="muted" style="margin:0 0 6px;font-size:13px"><b>ಈಗ</b> ಪ್ರತಿ fund ಒಟ್ಟು ಮೌಲ್ಯದ ಎಷ್ಟು ಪಾಲು ಇದೆ:</p>';
+  h+=hbars(rows.map(r=>({name:fnm(r),v:r.v0/v0*100})),v=>num(v,1)+'%');
+  h+='<p class="muted" style="margin:14px 0 6px;font-size:13px"><b>'+yrLbl(n)+' ನಂತರ</b> (ಮಧ್ಯಮ ಸನ್ನಿವೇಶ, SIP ಮುಂದುವರಿದರೆ):</p>';
+  h+=hbars(rows.slice().sort((a,b)=>b.base[n]-a.base[n]).map(r=>({name:fnm(r),v:r.base[n]/vn*100})),v=>num(v,1)+'%');
+  h+=secH('ಹೋಲಿಕೆ ಟೇಬಲ್');
+  h+=ftbl(['Fund','ಈಗ %','ನಂತರ %','ಬದಲಾವಣೆ'],rows.map(r=>{const a=r.v0/v0*100,b=r.base[n]/vn*100,d=b-a;return[esc(fnm(r)),num(a,1),num(b,1),'<span class="'+cls(d)+'">'+(d>0?'+':'')+num(d,1)+'</span>'];}),'w1');
+  const eff=A.total&&ok(A.total.eff)?A.total.eff:null,top=rows[0].v0/v0*100;
+  h+='<ul class="ins" style="margin-top:10px"><li>ಅತಿ ಹೆಚ್ಚು ಪಾಲು: <b>'+esc(fnm(rows[0]))+'</b> '+num(top,1)+'%.'+(top>25?' ಒಂದೇ fund ಮೇಲೆ ಹೆಚ್ಚು ಅವಲಂಬನೆ (25% ಕ್ಕಿಂತ ಹೆಚ್ಚು) — ಗಮನಿಸಿ.':'')+'</li>'+(eff!=null?'<li>Effective funds: <b>'+num(eff,1)+'</b> / '+rows.length+' (ಹಂಚಿಕೆ ಸಮನಾಗಿದ್ದರೆ ಈ ಸಂಖ್ಯೆ funds ಸಂಖ್ಯೆಗೆ ಹತ್ತಿರ).</li>':'')+'<li>ಹೆಚ್ಚು ಲಾಭದ ಊಹೆ ಇರುವ fund ಗಳ ಪಾಲು ಕಾಲಕ್ರಮೇಣ ಹೆಚ್ಚಾಗುತ್ತದೆ. ಹಂಚಿಕೆ ಬದಲಾದರೆ ವರ್ಷಕ್ಕೊಮ್ಮೆ ಸರಿಪಡಿಸುವುದು (rebalance) ಒಂದು ಸಾಮಾನ್ಯ ಪದ್ಧತಿ.</li></ul>';
+  h+=aboutNote('ಇದು ಪ್ರತಿ fund ನ ಪಾಲು ಮಾತ್ರ. ಬೇರೆ ಬೇರೆ funds ಒಳಗೆ ಒಂದೇ ಕಂಪನಿ shares ಇರಬಹುದು (overlap) — ಅದು ಇಲ್ಲಿ ಗೊತ್ತಾಗುವುದಿಲ್ಲ.');
+  return h;
+}
+function insGoal(F){
+  const r=futS(),G=C.future.goal(F,r.goal,r.yrs),n=G.n,Rb=F.Rb,tt=fcTitles(F.today,n+1);
+  let h=secH('ಗುರಿ ಲೆಕ್ಕ · ಎಷ್ಟು SIP ಬೇಕು');
+  h+='<div class="grid2"><div><label class="f" for="fuGoal">ಗುರಿ ಮೊತ್ತ ₹</label><input id="fuGoal" inputmode="decimal" value="'+r.goal+'"></div><div><label class="f" for="fuYrs">ಎಷ್ಟು ವರ್ಷಗಳಲ್ಲಿ</label><input id="fuYrs" inputmode="decimal" value="'+r.yrs+'"></div></div>';
+  const mTxt=m=>m==null?'50 ವರ್ಷ<br>ಮೀರಿ':(m===0?'ಈಗಲೇ<br>ತಲುಪಿದೆ':(Math.floor(m/12)?Math.floor(m/12)+' ವರ್ಷ<br>':'')+(m%12?m%12+' ತಿಂಗಳು':''));
+  h+='<div class="sh">ಗುರಿ <b>'+inr(G.target,0)+'</b> ಅನ್ನು <b>'+G.years+' ವರ್ಷ</b> ('+n+' ತಿಂಗಳು) ನಲ್ಲಿ ತಲುಪಲು:</div>';
+  h+=ftbl(['','ಕಡಿಮೆ<br>'+num(Rb-F.o.spread,1)+'%','ಮಧ್ಯಮ<br>'+num(Rb,1)+'%','ಹೆಚ್ಚು<br>'+num(Rb+F.o.spread,1)+'%'],[
+    ['ಬೇಕಾದ ತಿಂಗಳ SIP ₹',num(G.need.low,0),'<b>'+num(G.need.base,0)+'</b>',num(G.need.high,0)],
+    ['ಈಗಿನ SIP ₹'+num(F.sip,0)+' ನಲ್ಲಿ '+G.years+' ವರ್ಷಕ್ಕೆ ಆಗುವ ಮೊತ್ತ ₹',num(G.reach.low,0),'<b>'+num(G.reach.base,0)+'</b>',num(G.reach.high,0)],
+    ['ಈಗಿನ SIP ನಲ್ಲಿ ಗುರಿ ತಲುಪುವ ಸಮಯ',mTxt(G.months.low),'<b>'+mTxt(G.months.base)+'</b>',mTxt(G.months.high)]],'w1');
+  const needB=G.need.base,curB=F.sip;
+  h+='<ul class="ins" style="margin-top:8px"><li>ಮಧ್ಯಮ ಸನ್ನಿವೇಶದಲ್ಲಿ ತಿಂಗಳ SIP <b>'+inr(needB,0)+'</b> ಬೇಕು; ಈಗಿನ SIP <b>'+inr(curB,0)+'</b>'+(needB>curB?' → ಹೆಚ್ಚುವರಿ <b>'+inr(needB-curB,0)+'</b> ತಿಂಗಳಿಗೆ ಬೇಕು.':' → ಈಗಿನ SIP ಸಾಕು.')+'</li></ul>';
+  const cur=C.future.path(F.v0,F.sip,Rb,n),need=C.future.path(F.v0,needB,Rb,n);
+  h+=fcLine({title:'ಈಗಿನ SIP vs ಬೇಕಾದ SIP (ಮಧ್ಯಮ ಸನ್ನಿವೇಶ)',tt:tt,hline:{v:G.target,col:'var(--ink)',label:'ಗುರಿ '+crv(G.target)},
+    series:[{name:'ಈಗಿನ SIP',col:'var(--blue)',w:2.25,v:cur},{name:'ಬೇಕಾದ SIP',col:'var(--c2)',w:2,v:need}],
+    rd:[{name:'ಈಗಿನ SIP',col:'var(--blue)',v:cur},{name:'ಬೇಕಾದ SIP',col:'var(--c2)',v:need}]});
+  h+=aboutNote('ಲೆಕ್ಕ: ಬೇಕಾದ SIP = (ಗುರಿ − ಈಗಿನ ಮೌಲ್ಯ ಬೆಳೆದಿದ್ದು) ÷ (SIP ಬೆಳವಣಿಗೆ ಅಂಶ). SIP ಬದಲಾಗದೆ ಪ್ರತಿ ತಿಂಗಳು ಒಂದೇ ಇರುತ್ತದೆ ಎಂದು ಊಹೆ.');
+  return h;
+}
+function insCmp(F){
+  const n=F.n,T=F.tot,o=F.o,tt=fcTitles(F.today,n+1);
+  let h=secH('FD / RD / ಹಣದುಬ್ಬರ ಜೊತೆ ಹೋಲಿಕೆ');
+  h+='<p class="muted" style="margin:0 0 8px;font-size:13px">ಅದೇ ಹಣ ಮತ್ತು ಅದೇ ಮಾಸಿಕ SIP ಮೊತ್ತಗಳನ್ನು Bank FD ('+num(o.fd,2)+'%) ಅಥವಾ Post Office RD ('+num(o.rd,2)+'%) ಯಲ್ಲಿ ಹಾಕಿದ್ದರೆ. ಹಣದುಬ್ಬರ <b>'+num(o.infl,1)+'%</b> ಎಂದು ಊಹಿಸಿ "ಇಂದಿನ ಬೆಲೆಯ" ಮೌಲ್ಯವನ್ನೂ ತೋರಿಸಲಾಗಿದೆ.</p>';
+  h+=fcLine({title:yrLbl(n)+': MF vs FD vs RD',h:210,tt:tt,
+    series:[Object.assign({v:T.invested},FC_INV),{name:'MF (ಮಧ್ಯಮ)',col:'var(--blue)',w:2.25,v:T.base},{name:'Bank FD',col:'var(--c2)',w:1.75,v:T.fd},{name:'Post Office RD',col:'var(--c3)',w:1.75,v:T.rd},{name:'MF (ನೈಜ)',col:'var(--c4)',w:1.75,v:T.real}],
+    rd:[Object.assign({v:T.invested},FC_INV),{name:'MF (ಮಧ್ಯಮ)',col:'var(--blue)',v:T.base},{name:'Bank FD',col:'var(--c2)',v:T.fd},{name:'Post Office RD',col:'var(--c3)',v:T.rd},{name:'MF (ನೈಜ)',col:'var(--c4)',v:T.real}]});
+  h+=secH('ಅವಧಿವಾರು ಹೋಲಿಕೆ (₹ ಲಕ್ಷ)');
+  h+=ftbl(['ಅವಧಿ','ಹೂಡಿಕೆ','MF<br>ಮಧ್ಯಮ','FD','RD','MF<br>ನೈಜ'],yearsOf(n).map(m=>[yrLbl(m),lk(T.invested[m]),'<b>'+lk(T.base[m])+'</b>',lk(T.fd[m]),lk(T.rd[m]),lk(T.real[m])]));
+  const dF=T.base[n]-T.fd[n],dL=T.low[n]-T.fd[n];
+  h+='<ul class="ins" style="margin-top:8px"><li>ಮಧ್ಯಮ ಸನ್ನಿವೇಶದಲ್ಲಿ MF − FD = <span class="'+cls(dF)+'"><b>'+sInr(dF,0)+'</b></span>; ಕಡಿಮೆ ಸನ್ನಿವೇಶದಲ್ಲಿ <span class="'+cls(dL)+'"><b>'+sInr(dL,0)+'</b></span>.</li>'+
+    '<li>ಹಣದುಬ್ಬರ ಲೆಕ್ಕದಲ್ಲಿ MF ನ ನೈಜ ಬೆಳವಣಿಗೆ ≈ <b>'+num(((1+F.Rb/100)/(1+o.infl/100)-1)*100,1)+'%</b> ವಾರ್ಷಿಕ; FD ಯದು ≈ <b>'+num(((1+(Math.pow(1+o.fd/400,4)-1))/(1+o.infl/100)-1)*100,1)+'%</b> (ತೆರಿಗೆ ಮೊದಲು).</li></ul>';
+  h+=aboutNote('MF (ನೈಜ) = ಹಣದುಬ್ಬರ ಕಳೆದ, ಇಂದಿನ ಬೆಲೆಯ ಮೌಲ್ಯ. FD/RD ದರ ಕಟ್ಟಿದ ಲೆಕ್ಕ (ಖಚಿತ), MF ಊಹೆಯ ಲೆಕ್ಕ. ಸಾಮಾನ್ಯವಾಗಿ MF ಯಲ್ಲಿ ಲಾಭ ಹೆಚ್ಚು ಸಿಗಬಹುದು ಎಂದು ಹೇಳುತ್ತಾರೆ, ಆದರೆ ಅಲ್ಪಾವಧಿಯಲ್ಲಿ FD/RD ಗಿಂತ ಕಡಿಮೆಯೂ ಆಗಬಹುದು (ಏರಿಳಿತ ವಿಭಾಗ ನೋಡಿ). ದರಗಳನ್ನು ಊಹೆಗಳ ವಿಭಾಗದಲ್ಲಿ ಬದಲಿಸಿ.');
+  return h;
+}
+const WHAT_LBL={stop:'SIP ಈಗಲೇ ನಿಲ್ಲಿಸಿದರೆ',half:'SIP ಅರ್ಧ ಮಾಡಿದರೆ',same:'ಈಗಿನಂತೆ ಮುಂದುವರಿದರೆ',up25:'SIP 25% ಹೆಚ್ಚಿಸಿದರೆ',double:'SIP ದುಪ್ಪಟ್ಟು ಮಾಡಿದರೆ',s5:'ವರ್ಷಕ್ಕೆ 5% ಹೆಚ್ಚಿಸುತ್ತಾ ಹೋದರೆ',s10:'ವರ್ಷಕ್ಕೆ 10% ಹೆಚ್ಚಿಸುತ್ತಾ ಹೋದರೆ'};
+function insWhat(F){
+  const n=F.n,W=C.future.whatIf(F),same=W.find(x=>x.k==='same');
+  let h=secH('SIP ಬದಲಾದರೆ '+yrLbl(n)+'ಲ್ಲಿ ಏನಾಗುತ್ತದೆ (ಮಧ್ಯಮ ಸನ್ನಿವೇಶ)');
+  h+=hbars(W.slice().sort((a,b)=>b.final-a.final).map(x=>({name:WHAT_LBL[x.k],v:x.final})),v=>crv(v));
+  h+=secH('ವಿವರ');
+  h+=ftbl(['ಸನ್ನಿವೇಶ','ತಿಂಗಳ<br>SIP ₹','ಹೂಡಿಕೆ<br>(₹ L)','ಮೌಲ್ಯ<br>(₹ L)','ಲಾಭ<br>(₹ L)'],W.map(x=>[WHAT_LBL[x.k],num(x.sip,0),lk(x.invested),'<b>'+lk(x.final)+'</b>','<span class="'+cls(x.gain)+'">'+lk(x.gain)+'</span>']),'w1');
+  const st=W.find(x=>x.k==='stop');
+  h+='<ul class="ins" style="margin-top:8px"><li>SIP ನಿಲ್ಲಿಸಿದರೂ ಈಗಿನ ಮೌಲ್ಯ <b>'+inr(F.v0,0)+'</b> ಬೆಳೆಯುತ್ತಲೇ ಇರುತ್ತದೆ (ಮಧ್ಯಮ ಊಹೆಯಲ್ಲಿ '+yrLbl(n)+'ಲ್ಲಿ <b>'+inr(st.final,0)+'</b>).</li><li>ಪ್ರತಿ ವರ್ಷ 10% ಹೆಚ್ಚಿಸಿದರೆ ಹೆಚ್ಚುವರಿ ಹೂಡಿಕೆ <b>'+inr(W.find(x=>x.k==='s10').invested-same.invested,0)+'</b>; ಹೆಚ್ಚುವರಿ ಮೌಲ್ಯ <b>'+inr(W.find(x=>x.k==='s10').final-same.final,0)+'</b>.</li></ul>';
+  h+=aboutNote('"ವರ್ಷಕ್ಕೆ 5%/10% ಹೆಚ್ಚಿಸಿದರೆ" = ಪ್ರತಿ 12 ತಿಂಗಳ ನಂತರ ತಿಂಗಳ SIP ಅನ್ನು ಅಷ್ಟು % ಹೆಚ್ಚಿಸುವುದು (step-up SIP).');
+  return h;
+}
+function insTax(F){
+  const n=F.n,X=C.future.tax(F),o=F.o;
+  let h=secH('ತೆರಿಗೆ ಅಂದಾಜು · '+yrLbl(n)+' ನಂತರ ಎಲ್ಲವನ್ನೂ ಮಾರಿದರೆ');
+  h+=ftbl(['','Mutual Fund (ಮಧ್ಯಮ)','Bank FD','Post Office RD'],[
+    ['ಹೂಡಿಕೆ ₹',num(X.inv,0),num(X.inv,0),num(X.inv,0)],
+    ['ಮೌಲ್ಯ ₹',num(X.mf.final,0),num(X.fd.final,0),num(X.rd.final,0)],
+    ['ಲಾಭ ₹',num(X.mf.gain,0),num(X.fd.gain,0),num(X.rd.gain,0)],
+    ['ತೆರಿಗೆ ಅಂದಾಜು ₹','<span class="neg">'+num(X.mf.tax,0)+'</span>','<span class="neg">'+num(X.fd.tax,0)+'</span>','<span class="neg">'+num(X.rd.tax,0)+'</span>'],
+    ['ತೆರಿಗೆ ನಂತರ ₹','<b>'+num(X.mf.net,0)+'</b>','<b>'+num(X.fd.net,0)+'</b>','<b>'+num(X.rd.net,0)+'</b>'],
+    ['ನಿಜ ಲಾಭ %',pct((X.mf.net-X.inv)/X.inv*100),pct((X.fd.net-X.inv)/X.inv*100),pct((X.rd.net-X.inv)/X.inv*100)]]);
+  h+=secH('Mutual Fund ತೆರಿಗೆ ವಿವರ');
+  h+=ftbl(['ಭಾಗ','ಲಾಭ ₹','ದರ','ತೆರಿಗೆ ₹'],[
+    ['Short term (12 ತಿಂಗಳು ಅಥವಾ ಕಡಿಮೆ ಹಿಡಿದ units — ಕೊನೆಯ ವರ್ಷದ SIP ಗಳು)',num(X.mf.st,0),num(o.stcg,1)+'%',num(X.mf.stTax,0)],
+    ['Long term (12 ತಿಂಗಳಿಗಿಂತ ಹೆಚ್ಚು) — ಮೊದಲ ₹'+num(o.exempt,0)+' ವಿನಾಯಿತಿ',num(X.mf.lt,0),num(o.ltcg,1)+'%',num(X.mf.ltTax,0)]],'w1');
+  h+='<ul class="ins" style="margin-top:8px"><li>FD/RD ಬಡ್ಡಿಗೆ ನಿಮ್ಮ tax slab <b>'+num(o.slab,0)+'%</b> ಎಂದು ಊಹೆ (ಊಹೆಗಳಲ್ಲಿ ಬದಲಿಸಿ).</li>'+
+    '<li>ಒಂದೇ ವರ್ಷದಲ್ಲಿ ಎಲ್ಲವನ್ನೂ ಮಾರುವ ಬದಲು ಹಲವು ವರ್ಷಗಳಲ್ಲಿ ಭಾಗಭಾಗವಾಗಿ ಮಾರಿದರೆ ಪ್ರತಿ ವರ್ಷದ ₹'+num(o.exempt,0)+' ವಿನಾಯಿತಿ ಬಳಸಬಹುದು (ತೆರಿಗೆ ಕಡಿಮೆ ಆಗಬಹುದು).</li></ul>';
+  h+=aboutNote('ಸರಳ ಅಂದಾಜು: Equity MF — 12 ತಿಂಗಳು ಅಥವಾ ಕಡಿಮೆ ಹಿಡಿದರೆ STCG '+num(o.stcg,1)+'%, ನಂತರ LTCG '+num(o.ltcg,1)+'% (ವರ್ಷಕ್ಕೆ ₹'+num(o.exempt,0)+' ಮೇಲಿನ ಲಾಭಕ್ಕೆ). Cess, surcharge, ನಷ್ಟ ಹೊಂದಾಣಿಕೆ ಲೆಕ್ಕಿಸಿಲ್ಲ. FD/RD ಬಡ್ಡಿಯನ್ನು ಕೊನೆಯಲ್ಲಿ ಒಟ್ಟಾಗಿ ತೆರಿಗೆ ಹಾಕಿದ ಲೆಕ್ಕ. ತೆರಿಗೆ ನಿಯಮ ಬದಲಾಗಬಹುದು — ಇದು ತೆರಿಗೆ ಸಲಹೆ ಅಲ್ಲ.');
+  return h;
+}
+function insHealth(F,today){
+  const A=C.analysis(S.funds,S.navs,S.xirr,today),P=C.portfolio(S.funds,S.navs,today),rows=F.rows.slice().sort((a,b)=>b.v0-a.v0),top=rows[0].v0/F.v0*100;
+  const eff=A.total&&ok(A.total.eff)?A.total.eff:null,days=P.first?Math.max(0,C.d2n(today)-C.d2n(P.first)):0,noSip=S.funds.filter(f=>f.lots.length&&!(+f.sipAmount>0)).length;
+  const real=((1+F.Rb/100)/(1+F.o.infl/100)-1)*100,dbl=F.Rb>0?72/F.Rb:null;
+  const item=(good,t,d)=>'<div class="hc"><span class="fa '+(good===true?'f':good===false?'a':'')+'">'+(good===true?'✓':good===false?'⚠':'•')+'</span><div><b>'+t+'</b><div class="muted" style="font-size:12.5px">'+d+'</div></div></div>';
+  let h=secH('ಹಣಕಾಸು ಆರೋಗ್ಯ · ಪರಿಶೀಲನೆ ಪಟ್ಟಿ');
+  h+=item(P.withNav===P.count,'NAV ಇರುವ funds: '+P.withNav+'/'+P.count,P.withNav===P.count?'ಎಲ್ಲ funds ಗೆ ಇತ್ತೀಚಿನ NAV ಇದೆ.':'NAV ಇಲ್ಲದ funds ಈ ಲೆಕ್ಕಗಳಲ್ಲಿ ಸೇರಿಲ್ಲ — Daily NAV ನಲ್ಲಿ ಹಾಕಿ.');
+  h+=item(days>=365,'ಇತಿಹಾಸ: '+days+' ದಿನ',days>=365?'ಒಂದು ವರ್ಷಕ್ಕಿಂತ ಹೆಚ್ಚು ಮಾಹಿತಿ ಇದೆ — XIRR/ROI ಹೆಚ್ಚು ನಂಬಬಹುದು.':'ಇನ್ನೂ 1 ವರ್ಷ ಆಗಿಲ್ಲ — ಈಗಿನ ROI/XIRR ಅಲ್ಪಾವಧಿಯದು, ತೀರ್ಮಾನಕ್ಕೆ ಬರಬೇಡಿ.');
+  h+=item(top<=25,'ಅತಿ ಹೆಚ್ಚು ಪಾಲು: '+esc(fnm(rows[0]))+' '+num(top,1)+'%',top<=25?'ಯಾವ fund ಮೇಲೂ ಅತಿಯಾದ ಅವಲಂಬನೆ ಇಲ್ಲ (25% ಒಳಗೆ).':'ಒಂದೇ fund ಮೇಲೆ 25% ಕ್ಕಿಂತ ಹೆಚ್ಚು ಇದೆ.');
+  if(eff!=null)h+=item(eff>=rows.length*0.7,'Effective funds: '+num(eff,1)+' / '+rows.length,'ಹಂಚಿಕೆ ಎಷ್ಟು ಸಮನಾಗಿದೆ ಎಂಬುದರ ಅಳತೆ.');
+  h+=item(noSip===0,'ತಿಂಗಳ SIP ಒಟ್ಟು: '+inr(F.sip,0),noSip===0?'ಪ್ರತಿ fund ಗೂ usual SIP ಮೊತ್ತ ಇದೆ.':noSip+' fund ಗೆ usual SIP ಮೊತ್ತ ಹಾಕಿಲ್ಲ — ಕೊನೆಯ SIP ಮೊತ್ತ ಬಳಸಲಾಗಿದೆ (Fund settings ನಲ್ಲಿ ಹಾಕಿ).');
+  h+=item(real>0,'ಊಹೆಯ ನೈಜ ಲಾಭ (ಹಣದುಬ್ಬರ ಕಳೆದು): '+num(real,1)+'%',real>0?'ಹಣದುಬ್ಬರಕ್ಕಿಂತ ಮುಂದೆ ಬೆಳೆಯುವ ಊಹೆ.':'ಹಣದುಬ್ಬರಕ್ಕಿಂತ ಕಡಿಮೆ — ಹಣದ ಖರೀದಿ ಶಕ್ತಿ ಕುಸಿಯಬಹುದು.');
+  if(dbl)h+=item(null,'72 ನಿಯಮ: ಹಣ ದುಪ್ಪಟ್ಟಾಗಲು ≈ '+num(dbl,1)+' ವರ್ಷ','72 ÷ '+num(F.Rb,1)+'% (ಊಹೆಯ ಮಧ್ಯಮ ಲಾಭದಲ್ಲಿ).');
+  h+=secH('ಸಾಮಾನ್ಯ ಮಾರ್ಗದರ್ಶನ (ನಿಮ್ಮ data ಆಧಾರಿತ ಅಲ್ಲ)');
+  h+='<ul class="ins"><li>ತುರ್ತು ನಿಧಿ: 6 ತಿಂಗಳ ಖರ್ಚಿನಷ್ಟು ಹಣ ಸುಲಭವಾಗಿ ತೆಗೆಯಬಹುದಾದ ಕಡೆ (savings/liquid) ಇರಲಿ — SIP ಮುರಿಯುವ ಅಗತ್ಯ ಬರುವುದಿಲ್ಲ.</li><li>ಆರೋಗ್ಯ ಮತ್ತು ಜೀವ ವಿಮೆ (ಅಗತ್ಯವಿದ್ದರೆ term insurance) ಹೂಡಿಕೆಗೆ ಬೇರೆ ಇರಲಿ.</li><li>ಪ್ರತಿ ಗುರಿಗೂ (ಮಗಳ ಓದು, ಮನೆ ಇತ್ಯಾದಿ) ಬೇರೆ ಬೇರೆ SIP ಮತ್ತು ಅವಧಿ ಇಟ್ಟರೆ ಲೆಕ್ಕ ಸುಲಭ — "ಗುರಿ ಲೆಕ್ಕ" ಬಳಸಿ.</li><li>ಮಾರುಕಟ್ಟೆ ಇಳಿದಾಗ SIP ನಿಲ್ಲಿಸದೆ ಮುಂದುವರಿಸುವುದು ಸಾಮಾನ್ಯವಾಗಿ ಸೂಚಿಸುವ ಪದ್ಧತಿ; ಆದರೆ ನಿಮ್ಮ ಪರಿಸ್ಥಿತಿ ಬೇರೆ ಇದ್ದರೆ ಪ್ರಮಾಣೀಕೃತ ಹಣಕಾಸು ಸಲಹೆಗಾರರನ್ನು ಕೇಳಿ.</li></ul>';
+  return h;
+}
+const INS_SECS=[
+  {k:'proj',t:'60 ತಿಂಗಳ ಅಂದಾಜು',s:'ಕಡಿಮೆ · ಮಧ್ಯಮ · ಹೆಚ್ಚು',f:insProj},
+  {k:'mc',t:'ಏರಿಳಿತ ಸಾಧ್ಯತೆ',s:'ಏರುವ-ಇಳಿಯುವ ದಾರಿ',f:insMC},
+  {k:'fund',t:'Fund ಪ್ರತ್ಯೇಕ',s:'ಪ್ರತಿ fund ಗೆ ಗ್ರಾಫ್',f:insFund},
+  {k:'alloc',t:'ಹಂಚಿಕೆ',s:'ಯಾವ fund ಗೆ ಎಷ್ಟು %',f:insAlloc},
+  {k:'goal',t:'ಗುರಿ ಲೆಕ್ಕ',s:'ಎಷ್ಟು SIP ಬೇಕು',f:insGoal},
+  {k:'cmp',t:'FD · RD · ಹಣದುಬ್ಬರ',s:'5 ವರ್ಷ ಹೋಲಿಕೆ',f:insCmp},
+  {k:'what',t:'SIP ಬದಲಾದರೆ',s:'ಹೆಚ್ಚಿಸಿದರೆ / ನಿಲ್ಲಿಸಿದರೆ',f:insWhat},
+  {k:'tax',t:'ತೆರಿಗೆ ಅಂದಾಜು',s:'ಮಾರಿದ ನಂತರ ಕೈಗೆ ಬರುವುದು',f:insTax},
+  {k:'health',t:'ಹಣಕಾಸು ಆರೋಗ್ಯ',s:'ಪರಿಶೀಲನೆ ಪಟ್ಟಿ',f:insHealth}];
+function insAssume(F){
+  const r=futS(),c=cmpRates(),O=UI.calcOpen||{};
+  const inp=(id,l,v)=>'<div><label class="f" for="'+id+'">'+l+'</label><input id="'+id+'" inputmode="decimal" autocomplete="off" value="'+v+'"></div>';
+  let b='<div class="grid2">'+inp('fuRet','ಮಧ್ಯಮ ವಾರ್ಷಿಕ ಲಾಭ %',r.ret)+inp('fuSpr','ಕಡಿಮೆ/ಹೆಚ್ಚು ವ್ಯತ್ಯಾಸ (± ಅಂಕ)',r.spread)+'</div>';
+  b+='<div class="grid2">'+inp('fuVol','ವಾರ್ಷಿಕ ಏರಿಳಿತ % (volatility)',r.vol)+inp('fuInf','ಹಣದುಬ್ಬರ %',r.infl)+'</div>';
+  b+='<div class="grid2">'+inp('cmpFd','Bank FD ದರ %',c.fd)+inp('cmpRd','Post Office RD ದರ %',c.rd)+'</div>';
+  b+='<div class="grid2">'+inp('fuSlab','ನಿಮ್ಮ tax slab % (FD/RD ಬಡ್ಡಿಗೆ)',r.slab)+'<div></div></div>';
+  b+='<p class="muted xlnote">10% ಒಂದು ಸಾಮಾನ್ಯ ಊಹೆ ಮಾತ್ರ; ಯಾವ fund ಗೂ ಭವಿಷ್ಯದ ಲಾಭ ಖಾತ್ರಿ ಇಲ್ಲ. ಹಿಂದಿನ ಲಾಭ ಮುಂದಿನದರ ಸೂಚನೆ ಅಲ್ಲ. ಬದಲಿಸಿದ ಮೌಲ್ಯಗಳು ಈ ಫೋನ್‌ನಲ್ಲಿ ಉಳಿಯುತ್ತವೆ.</p>';
+  const fo='<div class="fo fh"><span></span><b>ಲಾಭ %</b><b>ಏರಿಳಿತ %</b></div>'+F.rows.map(x=>'<div class="fo"><span>'+esc(fnm(x))+'<br><small class="muted">'+esc(x.cat)+'</small></span><input data-fo="'+esc(x.id)+'" inputmode="decimal" autocomplete="off" placeholder="'+num(r.ret,1)+'" value="'+(r.over[x.id]!=null?r.over[x.id]:'')+'" aria-label="'+esc(fnm(x))+' ಲಾಭ %"><input data-fv="'+esc(x.id)+'" inputmode="decimal" autocomplete="off" placeholder="'+num(x.vol,0)+'" value="'+(r.overV[x.id]!=null?r.overV[x.id]:'')+'" aria-label="'+esc(fnm(x))+' ಏರಿಳಿತ %"></div>').join('');
+  b+='<details class="sub" data-ck="fov"'+(O.fov?' open':'')+'><summary>Fund ವಾರು ಊಹೆ (ಬೇಕಾದರೆ ಮಾತ್ರ)</summary><p class="muted xlnote">ಲಾಭ ಖಾಲಿ ಬಿಟ್ಟರೆ ಮಧ್ಯಮ ಲಾಭ ('+num(r.ret,1)+'%) ಬಳಕೆಯಾಗುತ್ತದೆ. ಏರಿಳಿತ ಖಾಲಿ ಬಿಟ್ಟರೆ fund ನ ಹೆಸರಿನಿಂದ ಅಂದಾಜಿಸಿದ ವರ್ಗ × ಏರಿಳಿತ % ಬಳಕೆಯಾಗುತ್ತದೆ.</p>'+fo+'</details>';
+  const sum='ಮಧ್ಯಮ '+num(r.ret,1)+'% · ಏರಿಳಿತ '+num(r.vol,0)+'% · ಹಣದುಬ್ಬರ '+num(r.infl,1)+'%';
+  return'<details class="calc" data-ck="fas"'+(O.fas?' open':'')+'><summary>ಊಹೆಗಳು · Assumptions <span class="muted" style="font-weight:400;font-size:12.5px">('+sum+')</span></summary>'+b+'</details>';
+}
+function insightsView(today){
+  if(!S.funds.some(f=>f.lots.length))return'<div class="empty"><h2>ಮೊದಲು SIP ಸೇರಿಸಿ</h2><p class="muted" style="margin:0">Monthly SIP tab ನಲ್ಲಿ ಹೂಡಿಕೆ, Daily NAV ನಲ್ಲಿ NAV ಹಾಕಿದ ಮೇಲೆ ಇಲ್ಲಿ ವಿಶ್ಲೇಷಣೆ ಕಾಣುತ್ತದೆ.</p></div>';
+  const F=C.future(S.funds,S.navs,today,futOpts());
+  if(!F)return'<div class="empty"><h2>NAV ಬೇಕು</h2><p class="muted" style="margin:0">Daily NAV tab ನಲ್ಲಿ ಇಂದಿನ NAV ಹಾಕಿ — ಆಗ ಇಲ್ಲಿ ಅಂದಾಜು ಲೆಕ್ಕ ಕಾಣುತ್ತದೆ.</p></div>';
+  F.today=today;
+  const sec=INS_SECS.find(s=>s.k===UI.ins)||INS_SECS[0];
+  let h='<p class="muted lead">ಇಲ್ಲಿನ ಲೆಕ್ಕಗಳು <b>ಊಹೆಯ ಸನ್ನಿವೇಶಗಳು (what-if)</b> — ಭವಿಷ್ಯವಾಣಿ ಅಲ್ಲ. ಯಾವ fund ಯಾವಾಗ ಏರುತ್ತದೆ ಎಂದು ಯಾರಿಗೂ ಖಚಿತವಾಗಿ ಗೊತ್ತಿಲ್ಲ; ನೀವು ಹಾಕುವ ಊಹೆಗಳ ಮೇಲೆ ಫಲಿತಾಂಶ ಬದಲಾಗುತ್ತದೆ.</p>';
+  h+='<div class="ibg">'+INS_SECS.map(s=>'<button class="ib" data-act="ins" data-k="'+s.k+'" aria-pressed="'+(s.k===sec.k)+'"><b>'+s.t+'</b><small>'+s.s+'</small></button>').join('')+'</div>';
+  h+=insAssume(F);
+  h+='<div id="insBody">'+sec.f(F,today)+'</div>';
+  h+='<button class="btn soft block" data-act="insTop" style="margin-top:14px">↑ ಬೇರೆ ವಿಶ್ಲೇಷಣೆ ಆರಿಸಿ</button>';
+  h+='<div class="mkt"><b>ಗಮನಿಸಿ · Note</b><br>Subject to market conditions. Mutual Fund ಹೂಡಿಕೆ market ಅಪಾಯಕ್ಕೆ ಒಳಪಟ್ಟಿದೆ (Mutual fund investments are subject to market risks). ಇಲ್ಲಿನ ಎಲ್ಲ ಅಂಕಿಗಳು ನೀವು ಹಾಕಿದ ಊಹೆಗಳ ಮೇಲೆ ಆಧಾರಿತ ಅಂದಾಜು ಮಾತ್ರ — ಭವಿಷ್ಯದ ಲಾಭದ ಭರವಸೆ, ಹೂಡಿಕೆ ಅಥವಾ ತೆರಿಗೆ ಸಲಹೆ ಅಲ್ಲ.</div>';
+  return h;
+}
+
 /* ---------- Excel-style date-wise table ---------- */
 const XL_HEAD=['Date','Invested','Current','Total<br>Returns','% age','1 day<br>Returns','% age','Long Term<br>(&gt;1Y)','Short term<br>(&lt;1Y)','Current<br>NAV','AVG<br>NAV','Redeemable<br>Unit','Per<br>Unit','XIRR','Days','Months','Years'];
 const dmy=s=>{const a=s.split('-');return a[2]+'-'+MON[+a[1]-1]+'-'+a[0];};
@@ -846,6 +1300,17 @@ function updateDaily(){
   }
 }
 /* ---------- Calculations (Management-Accounting style analysis) ---------- */
+function cmpRates(){
+  if(UI.cmpRates)return UI.cmpRates;
+  const r={fd:6.4,rd:6.7};
+  try{const j=JSON.parse(localStorage.getItem('sip_cmp_rates')||'null');if(j){if(isFinite(+j.fd)&&+j.fd>=0&&+j.fd<=30)r.fd=+j.fd;if(isFinite(+j.rd)&&+j.rd>=0&&+j.rd<=30)r.rd=+j.rd;}}catch(e){}
+  UI.cmpRates=r;return r;
+}
+function setCmpRate(k,v){
+  const r=cmpRates(),x=parseFloat(String(v).replace(',','.'));
+  if(isFinite(x)&&x>=0&&x<=30)r[k]=Math.round(x*100)/100;
+  try{localStorage.setItem('sip_cmp_rates',JSON.stringify(r));}catch(e){}
+}
 function calcHTML(today){
   if(!S.funds.some(f=>f.lots.length))return'';
   const A=C.analysis(S.funds,S.navs,S.xirr,today),T=A.total,O=UI.calcOpen||{};
@@ -855,7 +1320,7 @@ function calcHTML(today){
   const sm=(x,d=0)=>ok(x)?'<span class="'+cls(x)+'">'+sInr(x,d)+'</span>':'—';
   const nm=x=>{const n=String(x.name||'').replace(/\s+(Fund\s+)?(Direct\s+)?(Plan\s+)?(-\s*)?(Growth|IDCW)\b.*$/i,'').replace(/\s+Fund$/i,'').trim();return esc(n||x.name);};
   const fml=(a,b)=>'<div class="fml">'+a+(b?'<div class="eg">'+b+'</div>':'')+'</div>';
-  const tbl=(head,rows,nt)=>'<div class="xlw auto" role="region"><table class="xl an'+(nt?' nt':'')+'"><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+  const tbl=(head,rows,nt,xc)=>'<div class="xlw auto" role="region"><table class="xl an'+(nt?' nt':'')+(xc?' '+xc:'')+'"><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
   const sub=(k,title,body)=>'<details class="sub" data-ck="'+k+'"'+(O[k]?' open':'')+'><summary>'+title+'</summary>'+body+'</details>';
   const note=t=>'<p class="muted xlnote">'+t+'</p>';
   const fs=A.funds.filter(o=>o.hasNav);
@@ -871,6 +1336,7 @@ function calcHTML(today){
     const byK=fs.filter(o=>o.risk).slice().sort((a,b)=>b.risk.sd-a.risk.sd);
     if(byK.length)ins.push('ಹೆಚ್ಚು ಏರಿಳಿತ (std dev): <b>'+nm(byK[0])+'</b> '+pp(byK[0].risk.sd)+'.');
   }
+  {const K0=C.compare(S.funds,S.navs,today,cmpRates());if(K0.tot)ins.push('ಅದೇ ಹಣ FD ಯಲ್ಲಿ ಇದ್ದರೆ <b>'+inr(K0.tot.fd,0)+'</b>, RD ಯಲ್ಲಿ <b>'+inr(K0.tot.rd,0)+'</b> (MF: '+inr(K0.tot.mf,0)+').');}
   if(A.variance&&A.variance.tot.n){
     const ad=A.variance.rows.filter(r=>r.v!=null&&r.v<0).length;
     ins.push(monthLabel(A.variance.ym)+': usual SIP ಗಿಂತ ಕಡಿಮೆ ಹೂಡಿದ funds <b>'+ad+'</b>.');
@@ -962,6 +1428,42 @@ function calcHTML(today){
     }
     h+=sub('ls','E. Least-squares Trend · ಕನಿಷ್ಠ ವರ್ಗ',b);
   }
+  /* ---- F. Bank FD / Post Office RD comparison ---- */
+  {
+    const rt=cmpRates(),K=C.compare(S.funds,S.navs,today,rt),t=K.tot;
+    let b='<p class="muted xlnote" style="margin:0 0 6px">ನೀವು ಹೂಡಿದ ಪ್ರತಿ ಮೊತ್ತವನ್ನು ಅದೇ ದಿನ Bank FD ಅಥವಾ Post Office RD ಯಲ್ಲಿ ಹಾಕಿದ್ದರೆ ಇಂದಿಗೆ ಎಷ್ಟಾಗುತ್ತಿತ್ತು? ಅದನ್ನು ನಿಮ್ಮ Mutual Fund ಮೌಲ್ಯಕ್ಕೆ ಹೋಲಿಸಲಾಗಿದೆ.</p>';
+    b+='<div class="grid2"><div><label class="f" for="cmpFd">Bank FD ದರ % (ವಾರ್ಷಿಕ)</label><input id="cmpFd" type="number" inputmode="decimal" step="0.05" min="0" max="30" value="'+rt.fd+'"></div><div><label class="f" for="cmpRd">Post Office RD ದರ %</label><input id="cmpRd" type="number" inputmode="decimal" step="0.05" min="0" max="30" value="'+rt.rd+'"></div></div>';
+    b+=note('ಆರಂಭದ ದರಗಳು: FD 6.40% (SBI ಸಾಮಾನ್ಯ ಗ್ರಾಹಕರ ಗರಿಷ್ಠ ದರ ಸುಮಾರು), RD 6.70% (Post Office, Oct–Dec 2026). ನಿಮ್ಮ ಬ್ಯಾಂಕ್ ಅಥವಾ ಹೊಸ ತ್ರೈಮಾಸಿಕದ ದರ ಬೇರೆ ಇದ್ದರೆ ಇಲ್ಲಿ ಬದಲಿಸಿ; ಬದಲಿಸಿದ ದರ ಈ ಫೋನ್‌ನಲ್ಲಿ ಉಳಿಯುತ್ತದೆ.');
+    b+=fml('<b>FD / RD ಮೌಲ್ಯ</b> = Σ ಹೂಡಿಕೆ × (1 + ದರ ÷ 400)<sup>(4 × ದಿನಗಳು ÷ 365)</sup><br>ಪ್ರತಿ ಮೊತ್ತಕ್ಕೆ ಅದರ ದಿನದಿಂದ ಇಂದಿನವರೆಗೆ, ತ್ರೈಮಾಸಿಕ compounding.<br><b>ವ್ಯತ್ಯಾಸ</b> = Mutual Fund ಮೌಲ್ಯ − FD (ಅಥವಾ RD) ಮೌಲ್ಯ<br><b>Annual return</b>: MF = XIRR; FD/RD = effective yield = (1 + ದರ ÷ 400)<sup>4</sup> − 1');
+    if(!t)b+='<p class="muted">NAV ಇರುವ fund ಗಳ ಹೋಲಿಕೆ ಇಲ್ಲಿ ಕಾಣುತ್ತದೆ.</p>';
+    else{
+      const xr=ok(K.xirr)?(sPct(K.xirr,1)+(K.xirrShort?' ⚠':'')):'—';
+      b+=tbl(['','Mutual Fund (SIP)','Bank FD','Post Office RD'],[
+        ['Invested ₹',num(t.inv,0),num(t.inv,0),num(t.inv,0)],
+        ['Value now ₹','<b>'+num(t.mf,0)+'</b>','<b>'+num(t.fd,0)+'</b>','<b>'+num(t.rd,0)+'</b>'],
+        ['Gain ₹',sm(t.mfGain),sm(t.fdGain),sm(t.rdGain)],
+        ['Gain %',sg(t.mfPct),sg(t.fdPct),sg(t.rdPct)],
+        ['Annual return',xr,pp(K.fdEff),pp(K.rdEff)],
+        ['MF ವ್ಯತ್ಯಾಸ ₹','—',sm(t.vsFd),sm(t.vsRd)],
+        ['MF ವ್ಯತ್ಯಾಸ %','—',sg(t.vsFdPct),sg(t.vsRdPct)]],true,'cm');
+      const top=[['Mutual Fund',t.mf],['Bank FD',t.fd],['Post Office RD',t.rd]].sort((a,c)=>c[1]-a[1])[0];
+      b+=note('ಈಗಿನ ಲೆಕ್ಕದಲ್ಲಿ ಹೆಚ್ಚು ಮೌಲ್ಯ: <b>'+top[0]+'</b> ('+inr(top[1],0)+'). ಸರಾಸರಿ ಹೂಡಿಕೆ ಅವಧಿ: <b>'+num(K.avgDays,0)+' ದಿನ</b>.');
+      if(K.avgDays<365)b+='<div class="notice warn">ನಿಮ್ಮ ಹೂಡಿಕೆಯ ಸರಾಸರಿ ಅವಧಿ 1 ವರ್ಷಕ್ಕಿಂತ ಕಡಿಮೆ. ಇಷ್ಟು ಕಡಿಮೆ ಅವಧಿಯಲ್ಲಿ Mutual Fund ನ ಏರಿಳಿತ ಸಹಜ, ಮತ್ತು ವಾರ್ಷಿಕ ಲಾಭ (XIRR ⚠) ಅತಿ ಹೆಚ್ಚು ಅಥವಾ ಅತಿ ಕಡಿಮೆ ಕಾಣಬಹುದು. ಹಾಗಾಗಿ ಈ ಹೋಲಿಕೆ ಈಗ ಒಂದು ಸೂಚನೆ ಮಾತ್ರ. ಕನಿಷ್ಠ ಕೆಲವು ವರ್ಷಗಳ ಮಾಹಿತಿ ಬಂದ ಮೇಲೆ ಹೆಚ್ಚು ಅರ್ಥಪೂರ್ಣ.</div>';
+      b+='<h3 class="sh">Fund ವಾರು ಹೋಲಿಕೆ</h3>';
+      const rows=K.rows.map(r=>[nm(r),num(r.inv,0),num(r.mf,0),num(r.fd,0),num(r.rd,0),sm(r.vsFd),sm(r.vsRd)]);
+      rows.push(['Total',num(t.inv,0),num(t.mf,0),num(t.fd,0),num(t.rd,0),sm(t.vsFd),sm(t.vsRd)]);
+      b+=tbl(['Fund','Invested ₹','MF value ₹','FD value ₹','RD value ₹','MF − FD ₹','MF − RD ₹'],rows);
+    }
+    b+='<h3 class="sh">ಇತರ ವ್ಯತ್ಯಾಸಗಳು (ಸಾಮಾನ್ಯ ಮಾಹಿತಿ)</h3>';
+    b+=tbl(['','Mutual Fund','Bank FD','Post Office RD'],[
+      ['ಲಾಭ','Market ಅವಲಂಬಿತ, ಖಚಿತವಲ್ಲ','ಬ್ಯಾಂಕ್ ಹೇಳಿದ ದರ (ಖಚಿತ)','ಸರ್ಕಾರ ಹೇಳಿದ ದರ (ಪ್ರತಿ ತ್ರೈಮಾಸಿಕ ಬದಲಾಗಬಹುದು)'],
+      ['ಅಪಾಯ','ಹೆಚ್ಚು (ನಷ್ಟ ಆಗಬಹುದು)','ಕಡಿಮೆ','ಕಡಿಮೆ (ಸರ್ಕಾರಿ ಯೋಜನೆ)'],
+      ['ಅವಧಿ / ಹಿಂಪಡೆಯುವಿಕೆ','ಯಾವಾಗ ಬೇಕಾದರೂ; ಕೆಲವು fund ಗಳಿಗೆ exit load','ಅವಧಿ ಮುಗಿಯುವ ಮೊದಲು ತೆಗೆದರೆ ದಂಡ ಇರಬಹುದು','5 ವರ್ಷ; ಮುಂಚೆ ಮುಚ್ಚಿದರೆ ಕಡಿಮೆ ಬಡ್ಡಿ'],
+      ['ಹೂಡುವ ರೀತಿ','SIP ಮೊತ್ತ ಬದಲಿಸಬಹುದು','ಒಂದು ಮೊತ್ತ ಒಂದೇ ಬಾರಿ','ಪ್ರತಿ ತಿಂಗಳು ನಿಗದಿತ ಮೊತ್ತ'],
+      ['Tax','Capital gains tax (ನಿಯಮ ಬದಲಾಗಬಹುದು)','ಬಡ್ಡಿಗೆ slab ಪ್ರಕಾರ tax','ಬಡ್ಡಿಗೆ slab ಪ್ರಕಾರ tax']],true,'qt');
+    b+='<div class="mkt"><b>ಗಮನಿಸಿ · Note</b><br>Subject to market conditions. Mutual Fund ಹೂಡಿಕೆ market ಅಪಾಯಕ್ಕೆ ಒಳಪಟ್ಟಿದೆ (Mutual fund investments are subject to market risks), ಹಿಂದಿನ ಪ್ರದರ್ಶನ ಭವಿಷ್ಯದ ಭರವಸೆ ಅಲ್ಲ. FD ಮತ್ತು RD ದರಗಳು ಬದಲಾಗಬಹುದು; ಇಲ್ಲಿ ಬಳಸಿರುವುದು ನೀವು ಹಾಕಿದ ದರ. ಇದು tax ಕಳೆಯುವ ಮೊದಲಿನ ಅಂದಾಜು ಹೋಲಿಕೆ ಮಾತ್ರ, ಹೂಡಿಕೆ ಸಲಹೆ ಅಲ್ಲ.</div>';
+    h+=sub('cmp','F. FD / RD ಜೊತೆ ಹೋಲಿಕೆ',b);
+  }
   return'<details class="calc" id="dCalc" data-ck="calc"'+(O.calc?' open':'')+'><summary>Calculations · ವಿಶ್ಲೇಷಣೆ</summary>'+h+'</details>';
 }
 function monthlyView(today){
@@ -1043,11 +1545,15 @@ function monthlyHTML(L){
 function moreView(today){
   const L=C.ledger(S.funds,today);
   let h=investHTML(L,today)+monthlyHTML(L);
-  h+='<div class="sec"><h2>Backup (Google Drive)</h2></div><p class="muted" style="margin:0 0 8px;font-size:13px">ಎಲ್ಲ ಡೇಟಾ ಒಂದು file ಆಗುತ್ತದೆ. ಬರುವ Share ಪರದೆಯಲ್ಲಿ <b>Drive</b> ಆರಿಸಿ ಉಳಿಸಿ. ಬೇಕಾದಾಗ ಆ file ಆರಿಸಿ restore ಮಾಡಿ.<span id="lastBk">'+lastBackupLine()+'</span></p>';
-  h+='<div class="row-btns"><button class="btn soft" data-act="driveBackup">Backup → Drive</button><button class="btn ghost" data-act="driveRestore">File ನಿಂದ Restore</button></div>';
+  if(!isSA()){
+  h+='<div class="sec"><h2>Google Drive Backup</h2></div><p class="muted" style="margin:0 0 8px;font-size:13px">ಎಲ್ಲ ಡೇಟಾ ನಿಮ್ಮ Google Drive ಗೆ backup ಆಗುತ್ತದೆ; ಬೇಕಾದಾಗ ಅಲ್ಲಿಂದಲೇ restore ಮಾಡಿ.<span id="lastBk">'+lastBackupLine()+'</span></p>';
+  h+='<div class="row-btns"><button class="btn soft" data-act="driveBackup">Google Drive ಗೆ Backup</button><button class="btn ghost" data-act="driveRestore">Drive ನಿಂದ Restore</button></div>';
+  }
+  h+='<div class="sec"><h2>File Backup</h2></div><p class="muted" style="margin:0 0 8px;font-size:13px">ಎಲ್ಲ ಡೇಟಾವನ್ನು ಒಂದು .json file ಆಗಿ ಫೋನ್‌ಗೆ ಉಳಿಸಿ. ಬೇಕಾದಾಗ ಅದೇ file ನಿಂದ restore ಮಾಡಿ.<span id="lastFb">'+lastFileBackupLine()+'</span></p><div class="row-btns"><button class="btn soft" data-act="fileBackup">Backup file ಉಳಿಸಿ</button><button class="btn ghost" data-act="fileRestore">File ನಿಂದ Restore</button></div>';
   h+='<div class="sec"><h2>Export · Excel / PDF</h2></div><div class="row-btns"><button class="btn soft" data-act="exportXlsx">Excel (.xlsx)</button><button class="btn soft" data-act="exportPdf">PDF</button></div>';
   h+=helpHTML();
   h+='<div class="sec"><h2>Danger zone</h2></div><button class="btn danger block" data-act="resetAll">ಎಲ್ಲ ಡೇಟಾ ಅಳಿಸಿ</button>';
+  h+='<p class="muted" style="text-align:center;font-size:12px;margin:18px 0 4px">SIP Tracker · ಆವೃತ್ತಿ <b>'+APP_VER+'</b> ('+APP_VER_DATE+')</p>';
   return h;
 }
 
@@ -1089,17 +1595,29 @@ function helpHTML(){
   h+=D('Long term / Short term / Redeemable',[
     'ಪ್ರತಿ SIP ಯ units ಅನ್ನು ಬೇರೆ ಬೇರೆಯಾಗಿ ನೋಡುತ್ತದೆ: 1 ವರ್ಷಕ್ಕಿಂತ ಹೆಚ್ಚು ಆಗಿದ್ದರೆ Long term, ಇಲ್ಲದಿದ್ದರೆ Short term.',
     'Redeemable = ಈಗ ಮಾರಬಹುದಾದ units. Exit load ಇರುವ fund ಗೆ Fund settings ನಲ್ಲಿ ದಿನಗಳನ್ನು ಹಾಕಿದರೆ (ಉದಾ. 365) ಆ ಅವಧಿ ಮುಗಿದ SIP units ಮಾತ್ರ ಎಣಿಸುತ್ತದೆ. 0 = exit load ಇಲ್ಲ.']);
+  h+=D('Analysis ಟ್ಯಾಬ್ · ಭವಿಷ್ಯದ ಅಂದಾಜು',[
+    'ಕೆಳಗಿನ <b>Analysis</b> tab ನಲ್ಲಿ 9 ಬಟನ್ ಇವೆ; ಒಂದನ್ನು ಒತ್ತಿದರೆ ಅದರ ಗ್ರಾಫ್ ಮತ್ತು ಟೇಬಲ್ ಕೆಳಗೆ ಕಾಣುತ್ತದೆ. ಎಲ್ಲವೂ <b>ಊಹೆಯ ಸನ್ನಿವೇಶಗಳು (what-if)</b> — ಭವಿಷ್ಯವಾಣಿ ಅಲ್ಲ. ಅದಕ್ಕೇ ಕೆಳಗೆ "Subject to market conditions" ಎಚ್ಚರಿಕೆ ಇದೆ.',
+    '<b>ಊಹೆಗಳು (Assumptions)</b> — ಮಧ್ಯಮ ವಾರ್ಷಿಕ ಲಾಭ % (ಆರಂಭದಲ್ಲಿ 10), ಕಡಿಮೆ/ಹೆಚ್ಚು ವ್ಯತ್ಯಾಸ (± 4 ಅಂಕ), ಏರಿಳಿತ % (15), ಹಣದುಬ್ಬರ % (6), FD/RD ದರ, tax slab. ಇವನ್ನು ಬದಲಿಸಿದರೆ ಎಲ್ಲ ಗ್ರಾಫ್‌ಗಳೂ ಬದಲಾಗುತ್ತವೆ; ಬದಲಿಸಿದ್ದು ಫೋನ್‌ನಲ್ಲಿ ಉಳಿಯುತ್ತದೆ. ಬೇಕಾದರೆ ಪ್ರತಿ fund ಗೂ ಬೇರೆ ಲಾಭದ ಊಹೆ ಹಾಕಬಹುದು.',
+    '<b>60 ತಿಂಗಳ ಅಂದಾಜು</b> — ಈಗಿನ ಮೌಲ್ಯ + ಪ್ರತಿ ತಿಂಗಳ SIP ಮುಂದುವರಿದರೆ 5 ವರ್ಷದಲ್ಲಿ ಕಡಿಮೆ / ಮಧ್ಯಮ / ಹೆಚ್ಚು ಸನ್ನಿವೇಶಗಳು. ಪ್ರತಿ ತಿಂಗಳ ಆರಂಭದಲ್ಲಿ SIP ಹಾಕಿ, ತಿಂಗಳ ಲಾಭ = (1 + ವಾರ್ಷಿಕ%)<sup>1/12</sup> − 1.',
+    '<b>ಏರಿಳಿತ ಸಾಧ್ಯತೆ</b> — ಏರಿಳಿತ % ಬಳಸಿ 500 ಕಾಲ್ಪನಿಕ ದಾರಿಗಳನ್ನು (Monte Carlo) ಓಡಿಸಿ, ಮೌಲ್ಯ ಯಾವ ಹರವಿನಲ್ಲಿ ಇರಬಹುದು ಎಂದು ತೋರಿಸುತ್ತದೆ. ಹೂಡಿಕೆಗಿಂತ ಕಡಿಮೆ ಆಗುವ ಅಥವಾ FD/RD ಗಿಂತ ಹೆಚ್ಚು ಬರುವ ಸಾಧ್ಯತೆ % ಕೂಡ ಇದೆ.',
+    '<b>Fund ಪ್ರತ್ಯೇಕ</b> — ಪ್ರತಿ fund ಗೆ ಚಿಕ್ಕ ಗ್ರಾಫ್. <b>ಹಂಚಿಕೆ</b> — ಈಗ ಮತ್ತು 5 ವರ್ಷದ ನಂತರ ಯಾವ fund ಗೆ ಎಷ್ಟು %. <b>ಗುರಿ ಲೆಕ್ಕ</b> — ಗುರಿ ಮೊತ್ತ ಮತ್ತು ವರ್ಷ ಹಾಕಿ, ಬೇಕಾದ ತಿಂಗಳ SIP ನೋಡಿ.',
+    '<b>FD · RD · ಹಣದುಬ್ಬರ</b> — ಅದೇ ಹಣವನ್ನು FD/RD ಯಲ್ಲಿ ಹಾಕಿದ್ದರೆ ಮತ್ತು ಹಣದುಬ್ಬರ ಕಳೆದ "ಇಂದಿನ ಬೆಲೆ" ಮೌಲ್ಯ. <b>SIP ಬದಲಾದರೆ</b> — ನಿಲ್ಲಿಸಿದರೆ / ಹೆಚ್ಚಿಸಿದರೆ / ವರ್ಷಕ್ಕೆ 5-10% ಹೆಚ್ಚಿಸಿದರೆ (step-up). <b>ತೆರಿಗೆ ಅಂದಾಜು</b> — Equity MF: ≤12 ತಿಂಗಳು STCG 20%, ನಂತರ LTCG 12.5% (₹1.25 ಲಕ್ಷ/ವರ್ಷ ವಿನಾಯಿತಿ); FD/RD ಬಡ್ಡಿಗೆ ನಿಮ್ಮ slab.',
+    '<b>ಹಣಕಾಸು ಆರೋಗ್ಯ</b> — ನಿಮ್ಮ data ದಿಂದ ಲೆಕ್ಕಹಾಕಿದ ಪರಿಶೀಲನೆ (ಹಂಚಿಕೆ, ಇತಿಹಾಸದ ಉದ್ದ, ನೈಜ ಲಾಭ, 72 ನಿಯಮ) ಮತ್ತು ಸಾಮಾನ್ಯ ಮಾರ್ಗದರ್ಶನ. ಇದು ಹೂಡಿಕೆ/ತೆರಿಗೆ ಸಲಹೆ ಅಲ್ಲ.']);
   h+=D('Calculations · ವಿಶ್ಲೇಷಣೆ (Monthly SIP ಟ್ಯಾಬ್)',[
     'Monthly SIP ನ <b>Save</b> ಬಟನ್ ಕೆಳಗೆ ಇದೆ. ಇದು ನಿಮ್ಮ SIP ಮತ್ತು NAV ಮಾಹಿತಿಯಿಂದ Management Accounting ರೀತಿಯ ವಿಶ್ಲೇಷಣೆಗಳನ್ನು ತಾನಾಗಿ ಲೆಕ್ಕ ಹಾಕುತ್ತದೆ. ಪ್ರತಿ ವಿಭಾಗದಲ್ಲಿ ಸೂತ್ರ (formula), ಉದಾಹರಣೆ ಮತ್ತು table ಇದೆ.',
     '<b>A. Trend Analysis</b> — ತಿಂಗಳಿಂದ ತಿಂಗಳಿಗೆ ಬದಲಾವಣೆ (Horizontal). Value ಬದಲಾವಣೆಯನ್ನು <i>ಹೊಸ ಹೂಡಿಕೆ</i> ಮತ್ತು <i>ಮಾರುಕಟ್ಟೆ ಪರಿಣಾಮ</i> ಎಂದು ಬೇರ್ಪಡಿಸುತ್ತದೆ. Trend index (ಆಧಾರ ತಿಂಗಳು = 100), 3 ತಿಂಗಳ moving average, ಮತ್ತು ಪ್ರತಿ fund ನ NAV ಬದಲಾವಣೆ.',
     '<b>B. Ratio Analysis</b> — ROI %, Value ÷ Cost, NAV ÷ Avg NAV, Margin of safety, XIRR (ಲಾಭದಾಯಕತೆ); Redeemable ಮತ್ತು Long-term ratio (ತೆಗೆಯುವ ಸಾಮರ್ಥ್ಯ); Std dev, Positive %, Max drawdown, Return ÷ Risk (ಏರಿಳಿತ). Risk ಗೆ ಕನಿಷ್ಠ 3 NAV ಬೇಕು.',
     '<b>C. Common-size (Vertical)</b> — ಪ್ರತಿ fund ಒಟ್ಟು portfolio ಯ ಎಷ್ಟು % ಇದೆ (ಹೂಡಿಕೆ, ಮೌಲ್ಯ, ಲಾಭ). Drift = Value share − Invested share. Effective funds = ಹಣ ಎಷ್ಟು ಸಮವಾಗಿ ಹಂಚಿದೆ.',
     '<b>D. Variance Analysis</b> — Standard (Fund settings ನ usual SIP ಮೊತ್ತ) vs Actual (ಈ ತಿಂಗಳು ಹೂಡಿದ್ದು). Actual ≥ Standard = F (Favourable), ಕಡಿಮೆ = A (Adverse). ಜೊತೆಗೆ ಈವರೆಗೆ ಎಷ್ಟು ತಿಂಗಳು ತಪ್ಪಿದೆ ಮತ್ತು Consistency %.',
+    '<b>F. FD / RD ಜೊತೆ ಹೋಲಿಕೆ</b> — ನೀವು ಹೂಡಿದ ಅದೇ ಮೊತ್ತಗಳನ್ನು ಅದೇ ದಿನಗಳಲ್ಲಿ Bank FD / Post Office RD ಯಲ್ಲಿ ಹಾಕಿದ್ದರೆ ಇಂದಿಗೆ ಎಷ್ಟಾಗುತ್ತಿತ್ತು ಎಂದು Mutual Fund ಜೊತೆ ಅಕ್ಕಪಕ್ಕ ತೋರಿಸುತ್ತದೆ. FD/RD ದರಗಳನ್ನು ನೀವು ಬದಲಿಸಬಹುದು. ತ್ರೈಮಾಸಿಕ compounding, tax ಕಳೆಯುವ ಮೊದಲಿನ ಲೆಕ್ಕ. Mutual Fund subject to market risks.',
     '<b>E. Least-squares Trend</b> — NAV = a + b·x ರೇಖೆ. b = ದಿನಕ್ಕೆ NAV ಎಷ್ಟು ಏರುತ್ತಿದೆ, R² = ರೇಖೆಗೆ ಎಷ್ಟು ಹೊಂದುತ್ತದೆ. ಇದು ಹಿಂದಿನ ಮಾಹಿತಿಯ ಗಣಿತ trend ಮಾತ್ರ, ಭವಿಷ್ಯವಾಣಿ ಅಲ್ಲ.',
     'ಮಾಹಿತಿ ಬೆಳೆದಂತೆ (ಹೆಚ್ಚು ತಿಂಗಳು, ಹೆಚ್ಚು NAV) ಈ ವಿಶ್ಲೇಷಣೆ ಹೆಚ್ಚು ಅರ್ಥಪೂರ್ಣವಾಗುತ್ತದೆ. NAV ಇಲ್ಲದ fund ಗಳನ್ನು ಲೆಕ್ಕದಿಂದ ಹೊರಗಿಡುತ್ತದೆ.']);
-  h+=D('ಫೋನ್‌ನಲ್ಲಿ ಇಟ್ಟುಕೊಳ್ಳುವುದು',[
-    'ಇದು ಈ ಫೋನ್‌ನಲ್ಲಿ install ಆದ ಸ್ವತಂತ್ರ app. ಡೇಟಾ ಈ ಫೋನ್‌ನಲ್ಲೇ ಉಳಿಯುತ್ತದೆ; ಬೇರೆ ಯಾರಿಗೂ ಕಾಣುವುದಿಲ್ಲ. internet ಇಲ್ಲದಿದ್ದರೂ ತೆರೆಯುತ್ತದೆ.',
-    '<b>ಸುರಕ್ಷತೆಗೆ:</b> ಫೋನ್ ಬದಲಾಯಿಸಿದರೆ ಅಥವಾ app/browser data ಅಳಿಸಿದರೆ ಡೇಟಾ ಹೋಗುತ್ತದೆ. ಆದ್ದರಿಂದ ಆಗಾಗ More → Backup → Drive ಒತ್ತಿ Google Drive ಗೆ ಕಳಿಸಿಡಿ.']);
+  if(!isSA())h+=D('ಫೋನ್‌ನಲ್ಲಿ ಇಟ್ಟುಕೊಳ್ಳುವುದು · ಸ್ನೇಹಿತರಿಗೆ ಹಂಚುವುದು',[
+    'ಈ app ನಿಮ್ಮ Claude account ನಲ್ಲಿ ಇದೆ. ಅದೇ account ನಲ್ಲಿ login ಆದ ಯಾವ ಫೋನ್/ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ ತೆರೆದರೂ ನಿಮ್ಮ ಅದೇ ಡೇಟಾ ಕಾಣುತ್ತದೆ. ಡೇಟಾ ನಿಮ್ಮ ಖಾಸಗಿ ಭಾಗದಲ್ಲಿ ಉಳಿಯುತ್ತದೆ; ಬೇರೆ ಯಾರಿಗೂ ಕಾಣುವುದಿಲ್ಲ.',
+    '<b>Home screen ಗೆ ಸೇರಿಸಲು (Android Chrome):</b> Chrome ನಲ್ಲಿ claude.ai ಗೆ login ಆಗಿ ಈ app ನ link ತೆರೆಯಿರಿ → ಮೇಲಿನ ⋮ menu → <b>Add to Home screen</b> (ಕೆಲವು ಫೋನ್‌ನಲ್ಲಿ "Install app"). ಆಗ ಒಂದು icon ಬರುತ್ತದೆ. ಅದನ್ನು ಒತ್ತಿದರೆ ಈ app ತೆರೆಯುತ್ತದೆ. ಮೆನುವಿನ ಹೆಸರು ಫೋನ್ ಪ್ರಕಾರ ಸ್ವಲ್ಪ ಬದಲಾಗಬಹುದು.',
+    'Claude app ನಲ್ಲಿ ಕೂಡ ಇದೇ app ತೆರೆಯಬಹುದು. ಇದು Play Store ನಿಂದ install ಆಗುವ ಪ್ರತ್ಯೇಕ app ಅಲ್ಲ; ಯಾವಾಗಲೂ claude.ai ಮೂಲಕ ತೆರೆಯುತ್ತದೆ, ಹಾಗಾಗಿ internet ಬೇಕು.',
+    '<b>ಸುರಕ್ಷತೆಗೆ:</b> ಆಗಾಗ More → Google Drive ಗೆ Backup ತೆಗೆದಿಡಿ.',
+    '<b>ಸ್ನೇಹಿತರಿಗೆ:</b> ಅವರಿಗೆ ಬೇರೆ "ಹೊಸ copy" ಕೊಡಿ. ಪ್ರತಿಯೊಬ್ಬರೂ ತಮ್ಮ Claude account ನಲ್ಲಿ ತೆರೆಯುತ್ತಾರೆ ಮತ್ತು ಅವರ ಡೇಟಾ ಅವರದೇ ಖಾಸಗಿ ಇರುತ್ತದೆ. ಅವರು ಮೊದಲು ತಮ್ಮ funds ಹೆಸರುಗಳನ್ನು ಸೇರಿಸಿ, SIP ಮತ್ತು NAV ಹಾಕುತ್ತಾ ಹೋಗಬೇಕು. NAV ಅನ್ನು ಅವರೇ ಟೈಪ್ ಮಾಡಬೇಕು.']);
   h+=D('XIRR',[
     'XIRR = ನಿಮ್ಮ ಪ್ರತಿ SIP ಯ ದಿನಾಂಕ ಮತ್ತು ಮೊತ್ತ ಹಾಗೂ ಈಗಿನ ಮೌಲ್ಯವನ್ನು ಪರಿಗಣಿಸಿದ ವಾರ್ಷಿಕ ಆದಾಯ ದರ (%). SIP ಗಳಲ್ಲಿ ಹಣ ಬೇರೆ ಬೇರೆ ದಿನ ಹೋಗುವುದರಿಂದ ಇದೇ ಸರಿಯಾದ ಅಳತೆ.',
     'ನೀವು XIRR ಹಾಕಿದ್ದರೆ ಅದನ್ನೇ ತೋರಿಸುತ್ತದೆ. ಹಾಕದಿದ್ದರೆ app ಲೆಕ್ಕ ಹಾಕುತ್ತದೆ ಮತ್ತು ಅದರ ಮುಂದೆ <b>≈</b> ಗುರುತು ಇರುತ್ತದೆ.',
@@ -1110,10 +1628,18 @@ function helpHTML(){
     'ಹೊಸ ತಿಂಗಳು ಶುರುವಾದಾಗ ಹಿಂದಿನ ತಿಂಗಳ Total ತಾನಾಗಿ ಈಗ Old Balance ಆಗುತ್ತದೆ, ಈ ತಿಂಗಳ ಹೂಡಿಕೆ ಹೊಸದಾಗಿ ಶೂನ್ಯದಿಂದ ಶುರು. ನೀವು ಏನನ್ನೂ ಹಾಕಬೇಕಿಲ್ಲ.',
     '<b>Monthly</b> — ಪ್ರತಿ ತಿಂಗಳ ಸಾಲು: Nov 2026, Dec 2026, Jan 2027… ಹೀಗೆ ಮುಂದುವರಿಯುತ್ತದೆ. ಪ್ರತಿ fund ಗೆ Old Balance, Monthly Invest Amount, Total; ಕೊನೆಯಲ್ಲಿ Grand Total.',
     'ಇವೆಲ್ಲವೂ ನೀವು Monthly SIP ಟ್ಯಾಬ್ ನಲ್ಲಿ ಸೇರಿಸಿದ SIP entries ನಿಂದಲೇ ತಾನಾಗಿ ಲೆಕ್ಕ ಆಗುತ್ತವೆ.']);
-  h+=D('Backup / Restore (Google Drive)',[
-    '<b>Backup → Drive</b> — ನಿಮ್ಮ ಎಲ್ಲ funds, SIPs, NAV, XIRR ಒಂದು file ಆಗುತ್ತದೆ. ಬರುವ Share ಪರದೆಯಲ್ಲಿ <b>Drive</b> ಆರಿಸಿ ಉಳಿಸಿ. ಪ್ರತಿ ಬಾರಿ ಹೊಸ file; ಹಳೆಯದು ಅಳಿಯುವುದಿಲ್ಲ. ಹೆಸರು: "SIP Tracker Backup ದಿನಾಂಕ ಸಮಯ".',
-    '<b>File ನಿಂದ Restore</b> — "file ಆರಿಸಿ" ಒತ್ತಿ, ಬರುವ ಪಟ್ಟಿಯಲ್ಲಿ Drive ತೆರೆದು backup file ಆರಿಸಿ. ಈಗಿರುವ ಡೇಟಾ ಅದರಿಂದ ಬದಲಾಗುತ್ತದೆ (ಮೊದಲು ಖಚಿತಪಡಿಸಲು ಕೇಳುತ್ತದೆ).',
-    'ಇದಕ್ಕೆ Google Cloud Console ಅಥವಾ Client ID ಬೇಕಿಲ್ಲ; ಫೋನ್‌ನ Share ಮತ್ತು file ಆರಿಸುವ ಸೌಲಭ್ಯವನ್ನೇ ಬಳಸುತ್ತದೆ.']);
+  if(!isSA())h+=D('Google Drive Backup / Restore',[
+    '<b>Google Drive ಗೆ Backup</b> — ನಿಮ್ಮ ಎಲ್ಲ funds, SIPs, NAV, XIRR ಒಂದು ಹೊಸ file ಆಗಿ Drive (My Drive) ನಲ್ಲಿ ಉಳಿಯುತ್ತದೆ. ಹೆಸರು: "SIP Tracker Backup ದಿನಾಂಕ ಸಮಯ". ಪ್ರತಿ ಬಾರಿ ಹೊಸ file; ಹಳೆಯದು ಅಳಿಯುವುದಿಲ್ಲ.',
+    '<b>Drive ನಿಂದ Restore</b> — Drive ನಲ್ಲಿರುವ ನಿಮ್ಮ backups ಪಟ್ಟಿ ತೋರಿಸುತ್ತದೆ (ಹೊಸದು ಮೊದಲು). ಒಂದನ್ನು ಆರಿಸಿದರೆ ಈಗಿರುವ ಡೇಟಾ ಅದರಿಂದ ಬದಲಾಗುತ್ತದೆ (ಮೊದಲು ಖಚಿತಪಡಿಸಲು ಕೇಳುತ್ತದೆ).',
+    'ಮೊದಲ ಬಾರಿ Google Drive ಬಳಸಲು ಅನುಮತಿ (Allow) ಕೇಳುತ್ತದೆ. ಇದಕ್ಕಾಗಿ ನಿಮ್ಮ Google Drive claude.ai ನಲ್ಲಿ connect ಆಗಿರಬೇಕು.']);
+  h+=D('File Backup / Restore',[
+    '<b>Backup file ಉಳಿಸಿ</b> — ನಿಮ್ಮ ಎಲ್ಲ funds, SIPs, NAV, XIRR ಒಂದು .json file ಆಗಿ ಫೋನ್‌ಗೆ ಬರುತ್ತದೆ (Downloads folder). ಅದನ್ನು Google Drive / WhatsApp ನಲ್ಲಿ ನಿಮಗೇ ಕಳುಹಿಸಿಟ್ಟರೆ ಇನ್ನೂ ಸುರಕ್ಷಿತ.',
+    '<b>File ನಿಂದ Restore</b> — ಆ .json file ಆರಿಸಿ. ಈಗಿರುವ ಡೇಟಾ ಅದರಿಂದ ಬದಲಾಗುತ್ತದೆ. ಹೊಸ ಫೋನ್‌ಗೆ ಅಥವಾ ಬೇರೆ app ಗೆ ಡೇಟಾ ಸಾಗಿಸಲು ಇದೇ ದಾರಿ. File ಆರಿಸಲು ಆಗದಿದ್ದರೆ JSON ಅನ್ನು Copy ಮಾಡಿ ಪೆಟ್ಟಿಗೆಯಲ್ಲಿ paste ಮಾಡಬಹುದು.',
+    'ತಿಂಗಳಿಗೊಮ್ಮೆ backup ತೆಗೆದಿಡಿ. 30 ದಿನ ಆದರೆ ಮೇಲೆ ನೆನಪಿನ ಸಾಲು ಕಾಣುತ್ತದೆ.']);
+  if(isSA())h+=D('ಈ app ಬಗ್ಗೆ · ಫೋನ್‌ನಲ್ಲಿ install',[
+    'ಈ app ಯ ಡೇಟಾ ಈ ಫೋನ್‌ನ browser ನಲ್ಲೇ ಉಳಿಯುತ್ತದೆ; internet ಇಲ್ಲದೆಯೂ ತೆರೆಯುತ್ತದೆ. Browser data / app data ಅಳಿಸಿದರೆ ಡೇಟಾ ಹೋಗುತ್ತದೆ. ಹಾಗಾಗಿ ತಿಂಗಳಿಗೊಮ್ಮೆ <b>File Backup</b> ತೆಗೆದಿಡಿ.',
+    'Install ಮಾಡಲು Chrome ನಲ್ಲಿ ಈ ಪುಟ ತೆರೆದು ⋮ → <b>Install app</b> (ಅಥವಾ Add to Home screen) ಒತ್ತಿ.',
+    'NAV ಗಳನ್ನು ನೀವೇ Daily NAV ಟ್ಯಾಬ್ ನಲ್ಲಿ ಹಾಕಬೇಕು.']);
   h+=D('Export · Excel / PDF',[
     '<b>Excel (.xlsx)</b> — Summary, Invest Amount, Monthly, ಪ್ರತಿ fund ನ ದಿನಾಂಕ-ವಾರು ಟೇಬಲ್, ಮತ್ತು SIPs ಎಲ್ಲವೂ ಬೇರೆ ಬೇರೆ sheet ಗಳಲ್ಲಿ. Excel, Google Sheets ಎರಡರಲ್ಲೂ ತೆರೆಯುತ್ತದೆ.',
     '<b>PDF</b> — ಓದಲು ಅನುಕೂಲವಾದ report: Portfolio summary, Invest Amount, Monthly (ಒಟ್ಟು), ಮತ್ತು SIP entries. (PDF ನಲ್ಲಿ ₹ ಬದಲು Rs. ಮತ್ತು ಇಂಗ್ಲಿಷ್ ಅಕ್ಷರಗಳು ಮಾತ್ರ.)',
@@ -1125,7 +1651,8 @@ function helpHTML(){
 function updateBanner(){
   const b=$('#banner');
   if(Demo.on)b.innerHTML='<span>Demo ಡೇಟಾ — ಏನೂ ಉಳಿಯುವುದಿಲ್ಲ.</span><button data-act="exitDemo">Demo ಮುಚ್ಚಿ</button>';
-  else if(Store.mode==='local'&&loaded)b.innerHTML='<span>ಡೇಟಾ ಈ ಫೋನ್/browser ನಲ್ಲಿ ಮಾತ್ರ ಇದೆ. More → Backup → Drive ಒತ್ತಿ ಆಗಾಗ backup ತೆಗೆದಿಡಿ.</span>';
+  else if(Store.mode==='local'&&loaded&&isSA()){const d=fileBackupDays();b.innerHTML=(d==null||d>=30)?'<span>ಡೇಟಾ ಈ ಫೋನ್‌ನಲ್ಲಿ ಮಾತ್ರ ಇದೆ. '+(d==null?'ಇನ್ನೂ backup ತೆಗೆದಿಲ್ಲ':'ಕೊನೆಯ backup '+d+' ದಿನದ ಹಿಂದೆ')+' — More → File Backup ತೆಗೆದಿಡಿ.</span>':'';}
+  else if(Store.mode==='local'&&loaded)b.innerHTML='<span>ಡೇಟಾ ಈ ಫೋನ್/browser ನಲ್ಲಿ ಮಾತ್ರ ಇದೆ. More → Google Drive Backup ತೆಗೆದುಕೊಳ್ಳಿ.</span>';
   else b.innerHTML='';
 }
 function render(force){
@@ -1140,6 +1667,7 @@ function render(force){
     UI.fund=null;
     if(UI.tab==='daily'){html=dailyView(today);title='ಇಂದಿನ NAV · XIRR';}
     else if(UI.tab==='monthly'){html=monthlyView(today);title='ತಿಂಗಳ SIP ಹೂಡಿಕೆ';}
+    else if(UI.tab==='insights'){html=insightsView(today);title='ವಿಶ್ಲೇಷಣೆ · Analysis';}
     else if(UI.tab==='more'){html=moreView(today);title='More · ಇನ್ನಷ್ಟು';}
     else{UI.tab='home';html=homeView(today);title='Portfolio';}
   }
@@ -1254,13 +1782,13 @@ function pasteLotsSheet(fid){
     r.rows.forEach(x=>f.lots.push(x));persist(()=>Store.saveFund(f));closeSheet();render(true);toast(r.rows.length+' SIPs ಸೇರಿಸಲಾಯಿತು');
   };
 }
-async function exportSheet(title,filename,text){
+async function exportSheet(title,filename,text,onSaved){
   let dl=null;try{if(window.claude&&claude.use)dl=await claude.use('downloads');}catch(e){}
-  const s=openSheet('<h3>'+esc(title)+'</h3><textarea id="xText" readonly style="min-height:160px;font-size:12px"></textarea><div class="acts"><button class="btn ghost" id="xCopy">Copy</button>'+(dl?'<button class="btn" id="xDl">Download</button>':'')+'<button class="btn ghost" id="xNo">ಮುಚ್ಚಿ</button></div>');
+  const s=openSheet('<h3>'+esc(title)+'</h3><textarea id="xText" readonly style="min-height:160px;font-size:12px"></textarea><div class="acts"><button class="btn ghost" id="xCopy">Copy</button>'+((dl||isSA())?'<button class="btn" id="xDl">Download</button>':'')+'<button class="btn ghost" id="xNo">ಮುಚ್ಚಿ</button></div>');
   const ta=$('#xText',s);ta.value=text;
   $('#xNo',s).onclick=closeSheet;
   $('#xCopy',s).onclick=async()=>{try{await navigator.clipboard.writeText(text);toast('Copy ಆಯ್ತು');}catch(e){ta.focus();ta.select();toast('ಆಯ್ಕೆ ಆಗಿದೆ — ಈಗ Copy ಒತ್ತಿ');}};
-  if(dl)$('#xDl',s).onclick=async()=>{try{await dl.save({filename:filename,data:text});}catch(e){if(!e||e.code!=='declined')toast('Download ಆಗಲಿಲ್ಲ — Copy ಬಳಸಿ');}};
+  if(dl||isSA())$('#xDl',s).onclick=async()=>{try{if(dl)await dl.save({filename:filename,data:text});else anchorSave(filename,text,'application/json');if(onSaved)onSaved();toast('Download ಆಯ್ತು');}catch(e){if(!e||e.code!=='declined')toast('Download ಆಗಲಿಲ್ಲ — Copy ಬಳಸಿ');}};
 }
 function importSheet(){
   const s=openSheet('<h3>Restore / Import</h3><p class="muted" style="margin:0 0 6px">Backup (JSON) ಇಲ್ಲಿ paste ಮಾಡಿ ಅಥವಾ file ಆರಿಸಿ. ಈಗಿರುವ ಡೇಟಾ ಬದಲಾಗುತ್ತದೆ.</p><input type="file" id="iFile" accept=".json,application/json"><label class="f" for="iText">JSON</label><textarea id="iText"></textarea><div class="acts"><button class="btn ghost" id="iNo">ರದ್ದು</button><button class="btn" id="iOk">Restore</button></div>');
@@ -1293,6 +1821,14 @@ function normalize(o){
 const DRIVE='Google Drive',BK_PREFIX='SIP Tracker Backup';
 async function mcpNs(){try{if(window.claude&&claude.use)return await claude.use('mcp');}catch(e){}return null;}
 async function dlNs(){try{if(window.claude&&claude.use)return await claude.use('downloads');}catch(e){}return null;}
+/* standalone = own website / installed app (not inside claude.ai): data stays in this phone's storage, files download normally */
+const isSA=()=>!(window.claude&&window.claude.use);
+function anchorSave(filename,data,mime){
+  const blob=data instanceof Blob?data:new Blob([data],{type:mime||'application/octet-stream'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=filename;a.rel='noopener';document.body.appendChild(a);a.click();
+  setTimeout(()=>{a.remove();URL.revokeObjectURL(url);},4000);
+}
 function mcpMsg(e,write){
   const c=e&&e.code;let m;
   if(c==='server_not_connected')m='Google Drive connect ಆಗಿಲ್ಲ. claude.ai → Settings → Connectors ನಲ್ಲಿ Google Drive connect ಮಾಡಿ.';
@@ -1352,7 +1888,7 @@ function findFiles(res){
 }
 const bkWhen=iso=>{const t=new Date(iso);return isNaN(t)?'':t.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true});};
 function lastBackupLine(){
-  try{const v=localStorage.getItem('sip_last_drive_backup');if(v){const w=bkWhen(v);if(w)return' ಕೊನೆಯ backup: <b>'+esc(w)+'</b> (ಈ phone ನಿಂದ).';}}catch(e){}
+  try{const v=localStorage.getItem('sip_last_drive_backup');if(v){const w=bkWhen(v);if(w)return' ಕೊನೆಯ Drive backup: <b>'+esc(w)+'</b> (ಈ phone ನಿಂದ).';}}catch(e){}
   return'';
 }
 function b64Bytes(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s);}
@@ -1371,21 +1907,18 @@ function stampIST(){
   const d=C.todayStr(),t=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hour12:false}).replace(':','');
   return d+' '+t;
 }
-async function shareBackup(){
+function fileBackupDays(){try{const v=localStorage.getItem('sip_last_file_backup');if(!v)return null;const t=new Date(v);if(isNaN(t))return null;return Math.max(0,Math.floor((Date.now()-t.getTime())/864e5));}catch(e){return null;}}
+function lastFileBackupLine(){try{const v=localStorage.getItem('sip_last_file_backup');if(v){const w=bkWhen(v);if(w)return' ಕೊನೆಯ file backup: <b>'+esc(w)+'</b> (ಈ phone ನಿಂದ).';}}catch(e){}return'';}
+function fileBackup(){
   if(Demo.on)return toast('Demo ಡೇಟಾ backup ಆಗುವುದಿಲ್ಲ');
   if(!S.funds.length)return toast('Backup ಮಾಡಲು ಡೇಟಾ ಇಲ್ಲ');
-  const name=BK_PREFIX+' '+stampIST()+'.json';
   const body=JSON.stringify({app:'sip-tracker',v:2,savedAt:new Date().toISOString(),funds:S.funds,navs:S.navs,xirr:S.xirr});
-  const f=new File([body],name,{type:'application/json'});
-  const stamp=()=>{try{localStorage.setItem('sip_last_drive_backup',new Date().toISOString());}catch(e){}const el=$('#lastBk');if(el)el.innerHTML=lastBackupLine();};
-  const asFile=async()=>{const dl=await dlNs();try{await dl.save({filename:name,data:body});stamp();toast('Backup file ಉಳಿಸಲಾಯಿತು (Downloads)');}catch(e){exportSheet('Backup (JSON)',name,body);}};
-  if(navigator.canShare&&navigator.canShare({files:[f]})){
-    try{await navigator.share({files:[f],title:name});stamp();toast('Backup ಕಳಿಸಲಾಯಿತು ✓');}
-    catch(e){if(e&&e.name==='AbortError')return;await asFile();}
-  }else await asFile();
+  exportSheet('Backup (File)',BK_PREFIX+' '+stampIST()+'.json',body,()=>{
+    try{localStorage.setItem('sip_last_file_backup',new Date().toISOString());}catch(e){}
+    updateBanner();const el=$('#lastFb');if(el)el.innerHTML=lastFileBackupLine();
+  });
 }
 async function driveBackup(){
-  if(window.STANDALONE)return shareBackup();
   if(Demo.on)return toast('Demo ಡೇಟಾ backup ಆಗುವುದಿಲ್ಲ');
   if(!S.funds.length)return toast('Backup ಮಾಡಲು ಡೇಟಾ ಇಲ್ಲ');
   const s=openSheet('<h3>Google Drive ಗೆ Backup</h3><p id="dMsg" class="muted">Drive ಗೆ ಉಳಿಸುತ್ತಿದ್ದೇನೆ…</p><div class="acts" id="dActs"><button class="btn ghost" id="dNo">ಮುಚ್ಚಿ</button></div>');
@@ -1410,7 +1943,6 @@ function restoreConfirm(d,from){
     persist(async()=>{if(Store.mode==='local'||Demo.on){Store.saveLocal();return;}S=prev;try{await Store.replaceAll(d);}finally{S=d;}});toast('Restore ಆಯ್ತು');});
 }
 async function driveRestore(){
-  if(window.STANDALONE)return importSheet();
   if(Demo.on)return toast('Demo ನಲ್ಲಿ Restore ಆಗುವುದಿಲ್ಲ');
   const s=openSheet('<h3>Google Drive ನಿಂದ Restore</h3><div id="rBody"><p class="muted">Drive ನಲ್ಲಿ backups ಹುಡುಕುತ್ತಿದ್ದೇನೆ…</p></div><div class="acts"><button class="btn ghost" id="rPaste">JSON paste ಮಾಡಿ</button><button class="btn ghost" id="rNo">ಮುಚ್ಚಿ</button></div>');
   $('#rNo',s).onclick=closeSheet;$('#rPaste',s).onclick=()=>{closeSheet();importSheet();};
@@ -1671,11 +2203,11 @@ async function exportFile(kind){
   }catch(e){console.error(e);return toast('File ಮಾಡಲು ಆಗಲಿಲ್ಲ');}
   const dl=await dlNs(),mcp=await mcpNs();
   const kb=Math.max(1,Math.round(bytes.length/1024));
-  const s=openSheet('<h3>'+(kind==='xlsx'?'Excel (.xlsx)':'PDF')+' ಸಿದ್ಧ ✓</h3><p class="muted" style="margin:0">'+esc(name)+' · '+kb+' KB</p><p id="eMsg" class="muted" style="margin:8px 0 0">'+((dl||mcp)?'ಎಲ್ಲಿ ಉಳಿಸಬೇಕು?':'ಈ ಫೋನ್‌ನಲ್ಲಿ file save ಆಗಲಿಲ್ಲ.')+'</p><div class="acts">'+(dl?'<button class="btn" id="eDl">Download</button>':'')+(mcp?'<button class="btn soft" id="eDr">Google Drive ಗೆ</button>':'')+'<button class="btn ghost" id="eNo">ಮುಚ್ಚಿ</button></div>');
+  const s=openSheet('<h3>'+(kind==='xlsx'?'Excel (.xlsx)':'PDF')+' ಸಿದ್ಧ ✓</h3><p class="muted" style="margin:0">'+esc(name)+' · '+kb+' KB</p><p id="eMsg" class="muted" style="margin:8px 0 0">'+((dl||mcp||isSA())?'ಎಲ್ಲಿ ಉಳಿಸಬೇಕು?':'ಈ view ನಲ್ಲಿ file save ಆಗುವುದಿಲ್ಲ — claude.ai ನಲ್ಲಿ ಈ app ತೆರೆಯಿರಿ.')+'</p><div class="acts">'+((dl||isSA())?'<button class="btn" id="eDl">Download</button>':'')+(mcp?'<button class="btn soft" id="eDr">Google Drive ಗೆ</button>':'')+'<button class="btn ghost" id="eNo">ಮುಚ್ಚಿ</button></div>');
   const msg=t=>{const el=$('#eMsg',s);if(el)el.innerHTML=t;};
   $('#eNo',s).onclick=closeSheet;
-  if(dl)$('#eDl',s).onclick=async()=>{
-    try{await dl.save({filename:name,data:new Blob([bytes],{type:mime})});closeSheet();toast('Download ಆಯ್ತು');}
+  if(dl||isSA())$('#eDl',s).onclick=async()=>{
+    try{if(dl)await dl.save({filename:name,data:new Blob([bytes],{type:mime})});else anchorSave(name,new Blob([bytes],{type:mime}),mime);closeSheet();toast('Download ಆಯ್ತು');}
     catch(e){const c=e&&e.code;msg('<span class="neg">'+(c==='declined'?'ರದ್ದು ಮಾಡಲಾಯಿತು.':c==='host_unavailable'?'ಈ app ನಲ್ಲಿ file save ಆಗುವುದಿಲ್ಲ — "Google Drive ಗೆ" ಒತ್ತಿ.':'Download ಆಗಲಿಲ್ಲ'+(c?' ('+esc(c)+')':'')+'.')+'</span>');}
   };
   if(mcp)$('#eDr',s).onclick=async()=>{
@@ -1712,6 +2244,8 @@ const ACT={
   tab(b){UI.tab=b.dataset.tab;UI.fund=null;UI.saved=null;UI.savedM=null;UI.dDate=null;UI.mDate=null;render(true);window.scrollTo(0,0);},
   open(b){UI.fund=b.dataset.id;UI.navAll=false;render(true);window.scrollTo(0,0);},
   back(){UI.fund=null;UI.tab='home';render(true);},
+  ins(b){UI.ins=b.dataset.k;render(true);const e=$('#insBody');if(e)window.scrollTo(0,Math.max(0,e.getBoundingClientRect().top+window.scrollY-60));},
+  insTop(){window.scrollTo(0,0);},
   goDaily(b){UI.dFund=b.dataset.fid;UI.fund=null;UI.tab='daily';render(true);window.scrollTo(0,0);},
   navAll(){UI.navAll=!UI.navAll;render(true);},
   addFunds(){addFundsSheet();},
@@ -1767,6 +2301,8 @@ const ACT={
     else go();
   },
   driveBackup(){driveBackup();},
+  fileBackup(){fileBackup();},
+  fileRestore(){importSheet();},
   driveRestore(){driveRestore();},
   exportXlsx(){exportFile('xlsx');},
   exportPdf(){exportFile('pdf');},
@@ -1786,6 +2322,17 @@ document.addEventListener('change',e=>{
   else if(id==='dDate'){UI.dDate=e.target.value||null;UI.saved=null;render(true);}
   else if(id==='mFund'){UI.mFund=e.target.value;UI.savedM=null;render(true);}
   else if(id==='mDate'){UI.mDate=e.target.value||null;UI.savedM=null;render(true);}
+  else if(id==='cmpFd'||id==='cmpRd'){setCmpRate(id==='cmpFd'?'fd':'rd',e.target.value);render(true);}
+  else if(id&&FU_IDS[id]){futPut(FU_IDS[id],e.target.value);render(true);}
+  else if(e.target.dataset&&e.target.dataset.fo){futOver(e.target.dataset.fo,e.target.value);render(true);}
+  else if(e.target.dataset&&e.target.dataset.fv){futOverV(e.target.dataset.fv,e.target.value);render(true);}
+});
+document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('svg.fc');if(t)fcSet(t,fcIdx(t,e));});
+document.addEventListener('pointermove',e=>{const t=e.target.closest&&e.target.closest('svg.fc');if(t)fcSet(t,fcIdx(t,e));});
+document.addEventListener('keydown',e=>{
+  const t=e.target;if(!t||!t.matches||!t.matches('svg.fc')||(e.key!=='ArrowLeft'&&e.key!=='ArrowRight'))return;
+  e.preventDefault();const n=+t.dataset.n,c=t.dataset.i!=null?+t.dataset.i:n-1;
+  fcSet(t,Math.max(0,Math.min(n-1,c+(e.key==='ArrowLeft'?-1:1))));
 });
 document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('svg.rc');if(t)rcSet(t,rcIdx(t,e));});
 document.addEventListener('pointermove',e=>{const t=e.target.closest&&e.target.closest('svg.rc');if(t)rcSet(t,rcIdx(t,e));});
@@ -1810,6 +2357,7 @@ let started=false;
 function startLocal(){
   if(started)return;started=true;
   Store.mode='local';S=Store.loadLocal();loaded=true;render(true);
+  if(isSA()){try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(e){}}
 }
 function startCloud(db,uid){
   if(started)return;started=true;
@@ -1841,5 +2389,6 @@ async function boot(){
 boot();
 })();
 </script>
+<script>if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}</script>
 </body>
 </html>
