@@ -1,0 +1,1845 @@
+<!DOCTYPE html>
+<html lang="kn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SIP tracker</title>
+<meta name="theme-color" content="#0f3b34">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script>
+/* Standalone copy: there is no Claude runtime here. This gives the app's existing "downloads" call a plain browser file save,
+   and answers "not available" (null) for the Claude-only features (cloud database, Google Drive connector). */
+(function(){
+if(window.claude)return;
+window.STANDALONE=true;
+var MIME={pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',json:'application/json',txt:'text/plain'};
+function saveFile(o){
+  return new Promise(function(res,rej){
+    try{
+      var ext=(String(o.filename).split('.').pop()||'').toLowerCase();
+      var d=o.data,b=(d instanceof Blob)?d:new Blob([d],{type:MIME[ext]||'application/octet-stream'});
+      var u=URL.createObjectURL(b),a=document.createElement('a');
+      a.href=u;a.download=o.filename;a.style.display='none';document.body.appendChild(a);a.click();
+      setTimeout(function(){a.remove();URL.revokeObjectURL(u)},5000);res(true);
+    }catch(e){rej({code:'host_unavailable'})}
+  });
+}
+window.claude={use:function(n){return Promise.resolve(n==='downloads'?{save:saveFile}:null)}};
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){})});
+})();
+</script>
+
+<meta name="claude:search" content="Mobile mutual fund SIP tracker for several funds. Pick a fund from a dropdown to see an Excel-style date-wise table. Daily NAVs are typed in, XIRR is calculated (or typed), and it works out 1-day returns, total returns, average NAV, long and short term units, redeemable units and time held. A monthly screen records the SIP amount. Portfolio overview, fund detail pages and backup. Like a mutual fund portfolio app.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Kannada:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* layout: one-column phone app. dark-green hero summary, hairline fund rows, forms at top of entry tabs, bottom tab bar */
+:root{--bg:#f1f4f2;--surface:#fff;--ink:#14201d;--muted:#566761;--line:#dde4e1;--accent:#0a6b5e;--accent-ink:#fff;--accent-soft:#dcefea;--pos:#0a7a45;--neg:#c1392e;--warn:#9a6200;--hero:#0f3b34;--hero-ink:#eaf6f3;--pos-hi:#76e3ad;--neg-hi:#ffa99f;--font:'Noto Sans','Noto Sans Kannada',system-ui,-apple-system,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1513;--surface:#15211e;--ink:#e6efec;--muted:#93a9a2;--line:#25362f;--accent:#4fc4ad;--accent-ink:#04201b;--accent-soft:#173630;--pos:#4cc888;--neg:#ff8074;--warn:#e5b04a;--hero:#12403a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1513;--surface:#15211e;--ink:#e6efec;--muted:#93a9a2;--line:#25362f;--accent:#4fc4ad;--accent-ink:#04201b;--accent-soft:#173630;--pos:#4cc888;--neg:#ff8074;--warn:#e5b04a;--hero:#12403a;color-scheme:dark}
+:root{--blue:#257de0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--blue:#338ced}}
+:root[data-theme="dark"]{--blue:#338ced}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{max-width:560px;margin:0 auto;min-height:100%}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 16px 8px;display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.top h1{font-size:19px;margin:0;font-weight:700;text-wrap:balance;overflow-wrap:anywhere}
+#asof{font-size:12px;color:var(--muted);white-space:nowrap}
+main{padding:2px 16px calc(92px + env(safe-area-inset-bottom))}
+#banner:empty{display:none}
+#banner{margin:0 16px 4px;font-size:12.5px;padding:8px 12px;border-radius:10px;background:var(--accent-soft);color:var(--ink);display:flex;gap:10px;justify-content:space-between;align-items:center}
+#banner button{font:600 12.5px var(--font);background:none;border:0;color:var(--accent);cursor:pointer;padding:4px 0;white-space:nowrap}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs-in{display:flex;max-width:560px;margin:0 auto}
+.tab{flex:1;background:none;border:0;color:var(--muted);font:600 11px var(--font);padding:8px 4px 7px;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:56px;cursor:pointer}
+.tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tab[aria-current="page"]{color:var(--accent)}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.muted{color:var(--muted)}
+.lead{margin:2px 0 10px;font-size:13.5px}
+.hero{background:var(--hero);color:var(--hero-ink);border-radius:18px;padding:18px 18px 16px;margin:6px 0 12px}
+.hero .lbl{font-size:12px;opacity:.78;display:block}
+.hrow{display:flex;justify-content:space-between;gap:8px}
+.hero-val{font-size:32px;font-weight:700;letter-spacing:-.5px;margin:2px 0 12px;font-variant-numeric:tabular-nums}
+.hgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+.hgrid b{display:block;font-size:16px;font-variant-numeric:tabular-nums;font-weight:600}
+.hgrid small{font-size:12px;opacity:.9;font-variant-numeric:tabular-nums}
+.hero .pos{color:var(--pos-hi)}.hero .neg{color:var(--neg-hi)}
+.sec{margin:20px 0 6px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sec h2{font-size:14px;margin:0;font-weight:700;color:var(--muted)}
+.kv{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}
+.kv>div{padding:10px 0;border-bottom:1px solid var(--line);min-width:0}
+.kv>div:nth-child(odd){padding-right:12px}
+.kv .l{font-size:12px;color:var(--muted)}
+.kv .v{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kv .s{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.tbl th,.tbl td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right;font-size:13px;vertical-align:top}
+.tbl th:first-child,.tbl td:first-child{text-align:left;color:var(--muted)}
+.tbl th{color:var(--muted);font-weight:600;font-size:12px}
+.tbl th small{font-weight:400}
+.since{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--surface)}
+.since-main{font-size:18px;font-weight:700}
+.since-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.chip.st{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.chip.lock{background:color-mix(in srgb,var(--neg) 12%,transparent);color:var(--neg)}
+.frow{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 2px;color:inherit;font:inherit;cursor:pointer}
+.frow .r1{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.frow .nm{font-weight:600;overflow-wrap:anywhere}
+.frow .val{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.frow .r2{display:flex;justify-content:space-between;gap:4px 12px;font-size:12.5px;color:var(--muted);margin-top:3px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.frow .warn{color:var(--warn)}
+.btn{font:600 15px var(--font);border:0;border-radius:12px;padding:12px 16px;min-height:46px;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.btn.soft{background:var(--accent-soft);color:var(--accent)}
+.btn.ghost{background:none;color:var(--accent);border:1px solid var(--line)}
+.btn.danger{background:none;color:var(--neg);border:1px solid var(--line)}
+.btn.block{display:block;width:100%}
+.btn+.btn.block,.btn.block+.btn.block{margin-top:8px}
+.row-btns{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.row-btns .btn{flex:1;min-width:130px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,select,textarea{font:16px var(--font);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px;width:100%;box-sizing:border-box}
+textarea{min-height:120px;resize:vertical}
+select{appearance:none;-webkit-appearance:none;font-weight:600;padding-right:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+label.f{display:block;font-size:12px;color:var(--muted);margin:12px 0 4px}
+.dfrow{display:grid;grid-template-columns:138px minmax(0,1fr);gap:10px}.dfrow>div{min-width:0}.dfrow input[type=date]{padding:10px 8px}.dfrow select{font-size:14px;padding-left:10px;padding-right:30px}.act4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}.act4 .btn{min-width:0;padding:12px 2px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid2>div{min-width:0}
+.pv{font-size:12.5px;margin:8px 0 12px;min-height:18px;color:var(--muted)}
+.notice{border-radius:12px;padding:10px 12px;font-size:13px;margin:8px 0;background:var(--accent-soft);overflow-wrap:anywhere}
+.notice.warn{background:color-mix(in srgb,var(--warn) 14%,transparent)}
+.pchips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}
+.lotrow{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 2px;color:inherit;font:inherit;cursor:pointer}
+.lotrow .r1,.lotrow .r2{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+.lotrow .r2{font-size:12.5px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.spark{width:100%;height:64px;display:block;margin-top:6px}
+.rcb{margin:10px 0 18px}
+.rct{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13.5px}
+.rk{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:5px}
+.rk i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-left:4px}
+.rk i.b{width:10px;height:10px}
+.rcr{display:flex;justify-content:space-between;align-items:baseline;margin:4px 0 0;font-variant-numeric:tabular-nums}
+.rd{font-size:12.5px;color:var(--muted)}
+.rvw{display:inline-flex;align-items:center;gap:6px}
+.rv{font-size:17px}
+.sw{display:inline-block;width:12px;height:3px;border-radius:2px}
+svg.rc{width:100%;height:auto;display:block;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+svg.rc text{font:10.5px var(--font);fill:var(--muted);font-variant-numeric:tabular-nums}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:16px;margin-top:10px}
+.empty h2{margin:0 0 4px;font-size:17px}
+.scrim{position:fixed;inset:0;background:rgba(8,18,15,.5);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--surface);width:100%;max-width:560px;max-height:92%;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-sizing:border-box}
+.sheet h3{margin:0 0 2px;font-size:17px}
+.acts{display:flex;gap:8px;margin-top:16px}.acts .btn{flex:1}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%;text-align:center}
+#toast.on{opacity:1}
+details{border-bottom:1px solid var(--line);padding:10px 0}
+summary{cursor:pointer;font-weight:600}
+details ul{margin:8px 0 0;padding-left:18px;font-size:13.5px}
+.spin{padding:40px 0;text-align:center;color:var(--muted)}
+.xlw{overflow:auto;max-height:max(260px,calc(100vh - 380px));max-height:max(260px,calc(100svh - 380px));border:1px solid var(--line);border-radius:12px;background:var(--surface);-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.xlw.sm{max-height:300px}
+.xl{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;font-size:12px;white-space:nowrap}
+.xl th,.xl td{padding:7px 9px;text-align:right;border-bottom:1px solid var(--line);background:var(--surface)}
+.xl thead th{position:sticky;top:0;z-index:2;background:var(--accent-soft);color:var(--ink);font-weight:700;font-size:12px;line-height:1.25;vertical-align:bottom}
+.xl th:first-child,.xl td:first-child{position:sticky;left:0;z-index:1;text-align:left;border-right:1px solid var(--line)}
+.xl thead th:first-child{z-index:3}
+.xl tbody tr:last-child td{font-weight:600}
+.xlw.auto{max-height:none}
+.sheet a{color:var(--accent)}.drow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 14px;margin:6px 0;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}.drow small{color:var(--muted);font-size:12px;white-space:nowrap}
+.ia th,.mt th{white-space:normal}
+.ia td:first-child,.ia th:first-child{white-space:normal;min-width:118px;max-width:150px}
+.mt th.gh{text-align:center;min-width:200px}
+.mt .g1{border-left:1px solid var(--line)}
+.mt td.tt{font-weight:700}
+.mt thead tr:nth-child(2) th:first-child{position:static;z-index:auto;text-align:right;border-right:0}
+.mt thead tr:nth-child(2) th.g1:first-child{border-left:1px solid var(--line)}
+.xl tr.pvr td{background:color-mix(in srgb,var(--warn) 14%,var(--surface))}
+.dbtn{background:none;border:0;font:inherit;color:var(--accent);font-weight:500;padding:4px 0;margin:-4px 0;cursor:pointer;text-align:left}
+.xlnote{font-size:12px;margin:6px 0 0}
+.fml{margin:8px 0;padding:8px 10px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0;font-size:12.5px;line-height:1.55;overflow-wrap:anywhere}
+.fml .eg{margin-top:4px;color:var(--muted)}
+details.calc{border:1px solid var(--line);border-radius:12px;padding:0 12px;margin:14px 0;background:var(--surface)}
+details.calc>summary{padding:12px 0;font-weight:700}
+details.sub{padding:8px 0}details.sub>summary{font-size:14px}
+.ins{margin:4px 0 8px;padding-left:18px;font-size:13px;line-height:1.5}.ins li{margin:4px 0}
+.sh{font-size:13px;margin:14px 0 4px;color:var(--ink)}
+.an th{white-space:normal;min-width:62px;vertical-align:bottom}
+.an td:first-child,.an th:first-child{white-space:normal;min-width:88px;max-width:104px;font-size:11.5px;line-height:1.3}
+.an.nt tbody tr:last-child td{font-weight:400}
+.fa{display:inline-block;min-width:18px;text-align:center}.fa.f{color:var(--pos)}.fa.a{color:var(--neg)}
+
+.xa{color:var(--muted);font-style:italic}
+</style>
+
+<div id="app">
+  <header class="top"><h1 id="ttl">SIP tracker</h1><span id="asof"></span></header>
+  <div id="banner"></div>
+  <main id="view" aria-live="polite"></main>
+</div>
+<nav class="tabs" aria-label="Main"><div class="tabs-in">
+  <button class="tab" data-act="tab" data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></svg><span>Portfolio</span></button>
+  <button class="tab" data-act="tab" data-tab="daily"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/></svg><span>Daily NAV</span></button>
+  <button class="tab" data-act="tab" data-tab="monthly"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Monthly SIP</span></button>
+  <button class="tab" data-act="tab" data-tab="more"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>More</span></button>
+</div></nav>
+<div id="layer"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/*CALC-START*/
+const Calc=(function(){
+  const DAY=86400000;
+  const p2=n=>String(n).padStart(2,'0');
+  function dim(y,m){return new Date(Date.UTC(y,m,0)).getUTCDate();}
+  function d2n(s){const a=s.split('-');return Date.UTC(+a[0],+a[1]-1,+a[2])/DAY;}
+  function n2d(n){return new Date(Math.round(n)*DAY).toISOString().slice(0,10);}
+  function addDays(s,k){return n2d(d2n(s)+k);}
+  function addYears(s,k){const a=s.split('-');return n2d(Date.UTC(+a[0]+k,+a[1]-1,+a[2])/DAY);}
+  function addMonths(s,k){const a=s.split('-').map(Number);const t=a[0]*12+(a[1]-1)+k;const y=Math.floor(t/12),m=t%12;return y+'-'+p2(m+1)+'-'+p2(Math.min(a[2],dim(y,m+1)));}
+  function todayStr(){const t=new Date();return t.getFullYear()+'-'+p2(t.getMonth()+1)+'-'+p2(t.getDate());}
+  function mk(y,mo,d){if(!(mo>=1&&mo<=12&&d>=1&&y>=1990&&y<=2200)||d>dim(y,mo))return null;return y+'-'+p2(mo)+'-'+p2(d);}
+  const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+  function parseDate(s){
+    s=String(s==null?'':s).trim();let m;
+    if((m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/)))return mk(+m[1],+m[2],+m[3]);
+    if((m=s.match(/^(\d{1,2})[-\/. ](\d{1,2})[-\/. ](\d{2}|\d{4})$/))){let y=+m[3];if(y<100)y+=2000;return mk(y,+m[2],+m[1]);}
+    if((m=s.match(/^(\d{1,2})[-\/. ]([A-Za-z]{3})[A-Za-z]*[-\/., ]+(\d{2}|\d{4})$/))){const mo=MON[m[2].toLowerCase()];let y=+m[3];if(y<100)y+=2000;return mo?mk(y,mo,+m[1]):null;}
+    return null;
+  }
+  function num(s){if(typeof s==='number')return s;const t=String(s==null?'':s).replace(/[₹,\s%]/g,'');return t===''?NaN:Number(t);}
+  function round3(x){return Math.round(x*1000)/1000;}
+  function lastKey(map){let k=null;for(const d in map){if(k===null||d>k)k=d;}return k;}
+  function ymd(a,b){
+    if(b<a)b=a;
+    const x=a.split('-').map(Number),y=b.split('-').map(Number);
+    let months=(y[0]-x[0])*12+(y[1]-x[1]);if(y[2]<x[2])months--;
+    if(months<0)months=0;
+    const anchor=addMonths(a,months);
+    const days=Math.max(0,d2n(b)-d2n(anchor));
+    return{y:Math.floor(months/12),m:months%12,d:days,months:months,days:d2n(b)-d2n(a)};
+  }
+  function fundStats(f,navMap,today){
+    const dates=Object.keys(navMap||{}).sort();
+    const last=dates.length?dates[dates.length-1]:null;
+    const prev=dates.length>1?dates[dates.length-2]:null;
+    const nav=last?navMap[last]:null,prevNav=prev?navMap[prev]:null;
+    const gapOk=!!prev&&(d2n(last)-d2n(prev)<=7);
+    const lots=(f.lots||[]).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.id<b.id?-1:1));
+    const exitDays=(f.exitDays==null||f.exitDays==='')?0:+f.exitDays;
+    const t=d2n(today);
+    const r={nav,navDate:last,prevNav,prevDate:prev,exitDays,count:lots.length,lots:[]};
+    const lt={units:0,invested:0},st={units:0,invested:0};
+    let invested=0,units=0,redU=0,lockU=0,nextLT=null,nextRed=null,day=0,base=0;
+    for(const l of lots){
+      invested+=l.amount;units+=l.units;
+      const held=t-d2n(l.date),isLT=today>addYears(l.date,1),isRed=exitDays<=0||held>exitDays;
+      const g=isLT?lt:st;g.units+=l.units;g.invested+=l.amount;
+      if(isRed){redU+=l.units;}
+      else{lockU+=l.units;const u=addDays(l.date,exitDays+1);if(!nextRed||u<nextRed.date)nextRed={date:u,units:l.units};else if(u===nextRed.date)nextRed.units+=l.units;}
+      if(!isLT){const u=addDays(addYears(l.date,1),1);if(!nextLT||u<nextLT.date)nextLT={date:u,units:l.units};else if(u===nextLT.date)nextLT.units+=l.units;}
+      if(nav!=null&&gapOk){
+        if(l.date<=prev){day+=l.units*(nav-prevNav);base+=l.units*prevNav;}
+        else if(l.date<=last){day+=l.units*nav-l.amount;base+=l.amount;}
+      }
+      r.lots.push({id:l.id,date:l.date,amount:l.amount,nav:l.nav,units:l.units,manual:!!l.manual,held:held,isLT:isLT,isRed:isRed});
+    }
+    r.invested=invested;r.units=units;r.avgNav=units>0?invested/units:null;
+    r.first=lots.length?lots[0].date:null;
+    r.since=r.first?ymd(r.first,today):null;
+    r.lt=lt;r.st=st;r.nextLT=nextLT;r.nextRed=nextRed;
+    r.value=null;r.gain=null;r.gainPct=null;r.day=null;r.dayPct=null;r.red=null;r.lock=null;
+    r.dayStale=nav!=null&&!gapOk;
+    if(nav!=null){
+      r.value=units*nav;r.gain=r.value-invested;r.gainPct=invested>0?r.gain/invested*100:null;
+      for(const g of[lt,st]){g.value=g.units*nav;g.gain=g.value-g.invested;g.pct=g.invested>0?g.gain/g.invested*100:null;}
+      r.red={units:redU,value:redU*nav};r.lock={units:lockU,value:lockU*nav};
+      if(gapOk){r.day=day;r.dayPct=base>0?day/base*100:null;}
+    }
+    return r;
+  }
+  const XMIN=28;
+  function xirrSolve(fl){
+    let hasN=false,hasP=false;
+    for(const f of fl){if(f.a<0)hasN=true;else if(f.a>0)hasP=true;}
+    if(!hasN||!hasP)return null;
+    const npv=r=>{let t=0;for(const f of fl)t+=f.a/Math.pow(1+r,f.t/365);return t;};
+    let lo=-0.999999,hi=1,g=0;
+    if(!(npv(lo)>0))return null;
+    while(npv(hi)>0&&g++<60)hi*=2;
+    if(npv(hi)>0)return null;
+    for(let i=0;i<200;i++){const m=(lo+hi)/2;if(npv(m)>0)lo=m;else hi=m;}
+    return(lo+hi)/2;
+  }
+  function xirrAt(f,navMap,date){
+    const nav=navMap?navMap[date]:null;
+    if(!(nav>0))return null;
+    const lots=(f.lots||[]).filter(l=>l.date<=date);
+    if(!lots.length)return null;
+    let first=lots[0].date;for(const l of lots)if(l.date<first)first=l.date;
+    const t0=d2n(first);
+    if(d2n(date)-t0<XMIN)return null;
+    let units=0;const fl=[];
+    for(const l of lots){units+=l.units;fl.push({t:d2n(l.date)-t0,a:-l.amount});}
+    fl.push({t:d2n(date)-t0,a:units*nav});
+    const r=xirrSolve(fl);
+    return r==null?null:r*100;
+  }
+  function history(f,navMap,xMap){
+    const dates=Object.keys(navMap||{}).sort();
+    const lots=(f.lots||[]).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.id<b.id?-1:1));
+    const exitDays=(f.exitDays==null||f.exitDays==='')?0:+f.exitDays;
+    const rows=[];
+    if(!lots.length)return rows;
+    const first=lots[0].date;let rowFirst=null;
+    for(let i=0;i<dates.length;i++){
+      const d=dates[i];if(d<first)continue;
+      if(rowFirst===null)rowFirst=d;
+      const nav=navMap[d],pd=i>0?dates[i-1]:null,pn=pd?navMap[pd]:null;
+      const gapOk=!!pd&&(d2n(d)-d2n(pd)<=7);
+      let inv=0,units=0,red=0,ltU=0,day=0,base=0;
+      for(const l of lots){
+        if(l.date>d)break;
+        inv+=l.amount;units+=l.units;
+        if(exitDays<=0||d2n(d)-d2n(l.date)>exitDays)red+=l.units;
+        if(d>addYears(l.date,1))ltU+=l.units;
+        if(gapOk){if(l.date<=pd){day+=l.units*(nav-pn);base+=l.units*pn;}else{day+=l.units*nav-l.amount;base+=l.amount;}}
+      }
+      const value=units*nav,gain=value-inv,lt=ltU*nav,avg=units>0?inv/units:null,t=ymd(rowFirst,d);
+      let xv=(xMap&&xMap[d]!=null)?xMap[d]:null,xa=false;
+      if(xv==null){const a=xirrAt(f,navMap,d);if(a!=null){xv=a;xa=true;}}
+      rows.push({date:d,nav:nav,invested:inv,units:units,value:value,gain:gain,gainPct:inv>0?gain/inv*100:null,
+        day:gapOk?day:null,dayPct:gapOk&&base>0?day/base*100:null,lt:lt,st:value-lt,avgNav:avg,red:red,
+        perUnit:avg==null?null:nav-avg,xirr:xv,xAuto:xa,days:t.days,months:t.months,years:t.y});
+    }
+    return rows;
+  }
+  function portfolio(funds,navs,today){
+    const rows=funds.map(f=>({f:f,s:fundStats(f,navs[f.id]||{},today)}));
+    const P={rows:rows,count:funds.length,fresh:0,withNav:0,missing:0,invested:0,value:0,day:0,dayBase:0,hasDay:false,
+      lt:{invested:0,value:0,gain:0},st:{invested:0,value:0,gain:0},red:0,first:null,latestNav:null};
+    for(const row of rows){
+      const s=row.s;
+      if(s.first&&(!P.first||s.first<P.first))P.first=s.first;
+      if(s.navDate&&(!P.latestNav||s.navDate>P.latestNav))P.latestNav=s.navDate;
+      if(s.navDate===today)P.fresh++;
+      if(s.value==null){if(s.count>0)P.missing++;continue;}
+      P.withNav++;P.invested+=s.invested;P.value+=s.value;
+      if(s.day!=null){P.hasDay=true;P.day+=s.day;P.dayBase+=s.value-s.day;}
+      for(const k of['lt','st']){P[k].invested+=s[k].invested;P[k].value+=s[k].value;P[k].gain+=s[k].gain;}
+      P.red+=s.red.value;
+    }
+    P.gain=P.value-P.invested;P.gainPct=P.invested>0?P.gain/P.invested*100:null;
+    P.dayPct=P.hasDay&&P.dayBase>0?P.day/P.dayBase*100:null;
+    for(const k of['lt','st'])P[k].pct=P[k].invested>0?P[k].gain/P[k].invested*100:null;
+    P.since=P.first?ymd(P.first,today):null;
+    return P;
+  }
+  /* Monthly ledger: per fund Old Balance + Monthly Invest = Total; each Total becomes next month's Old Balance */
+  function ledger(funds,today){
+    const ym=x=>String(x).slice(0,7),r2=x=>Math.round(x*100)/100;
+    let first=null,last=today?ym(today):null;
+    funds.forEach(f=>(f.lots||[]).forEach(l=>{const k=ym(l.date);if(!first||k<first)first=k;if(!last||k>last)last=k;}));
+    if(!first)return{months:[],first:null,last:null,sums:{},grandTotal:0};
+    const keys=[];let k=first;
+    while(k<=last&&keys.length<600){keys.push(k);const y=+k.slice(0,4),m=+k.slice(5,7);k=m===12?(y+1)+'-01':y+'-'+(m<9?'0':'')+(m+1);}
+    const run={};funds.forEach(f=>{run[f.id]=0;});let gRun=0;
+    const months=keys.map(k=>{
+      const per={},gOld=gRun;let gInv=0;
+      funds.forEach(f=>{
+        let inv=0;(f.lots||[]).forEach(l=>{if(ym(l.date)===k)inv+=+l.amount||0;});
+        inv=r2(inv);const old=run[f.id];per[f.id]={old:old,inv:inv,total:r2(old+inv)};run[f.id]=per[f.id].total;gInv+=inv;
+      });
+      gInv=r2(gInv);gRun=r2(gRun+gInv);
+      return{ym:k,per:per,grand:{old:gOld,inv:gInv,total:gRun}};
+    });
+    return{months:months,first:first,last:last,sums:run,grandTotal:gRun};
+  }
+  /* ---- Management-accounting style analysis: Trend, Ratio, Common-size, Variance, Least-squares ---- */
+  function series(f,navMap){
+    const dates=Object.keys(navMap||{}).sort();
+    const lots=(f.lots||[]).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+    const out=[];if(!lots.length)return out;
+    let li=0,inv=0,units=0;
+    for(const d of dates){
+      if(d<lots[0].date)continue;
+      while(li<lots.length&&lots[li].date<=d){inv+=lots[li].amount;units+=lots[li].units;li++;}
+      const nav=navMap[d];if(!(nav>0))continue;
+      out.push({date:d,nav:nav,invested:inv,units:units,value:units*nav});
+    }
+    return out;
+  }
+  function monthEnd(k){const d=new Date(Date.UTC(+k.slice(0,4),+k.slice(5,7),0)).getUTCDate();return k+'-'+(d<10?'0':'')+d;}
+  function analysis(funds,navs,xirrMaps,today){
+    const A={base:null,months:[],funds:[],total:null,variance:null,ym:today.slice(0,7)};
+    const ser={};funds.forEach(f=>{ser[f.id]=series(f,navs[f.id]||{});});
+    const L=ledger(funds,today);
+    /* 1. Trend: month-end portfolio (last NAV on or before month end) */
+    const ptr={};funds.forEach(f=>{ptr[f.id]=-1;});
+    let prev=null,base=null;const vals=[];
+    L.months.forEach(m=>{
+      const end=m.ym<A.ym?monthEnd(m.ym):today;
+      let inv=0,val=0,n=0;
+      funds.forEach(f=>{
+        const s=ser[f.id];let i=ptr[f.id];
+        while(i+1<s.length&&s[i+1].date<=end)i++;ptr[f.id]=i;
+        if(i>=0){inv+=s[i].invested;val+=s[i].value;n++;}
+      });
+      if(!n)return;
+      const row={ym:m.ym,end:end,invested:inv,value:val,gain:val-inv,gainPct:inv>0?(val-inv)/inv*100:null,nf:n,dV:null,dVPct:null,dInv:null,dMkt:null,ma3:null};
+      if(prev){row.dV=val-prev.value;row.dVPct=prev.value>0?row.dV/prev.value*100:null;row.dInv=inv-prev.invested;row.dMkt=row.dV-row.dInv;}
+      if(!base)base=row;
+      row.idxV=base.value>0?val/base.value*100:null;row.idxI=base.invested>0?inv/base.invested*100:null;
+      vals.push(val);if(vals.length>=3)row.ma3=(vals[vals.length-1]+vals[vals.length-2]+vals[vals.length-3])/3;
+      A.months.push(row);prev=row;
+    });
+    A.base=base?base.ym:null;
+    /* 2. Fund-wise */
+    const P=portfolio(funds,navs,today);
+    const totV=P.value,totI=P.invested,totG=P.gain;
+    let hh=0;
+    P.rows.forEach(r=>{
+      const f=r.f,s=r.s,sr=ser[f.id],xm=(xirrMaps||{})[f.id]||{};
+      const o={id:f.id,name:f.name,hasNav:s.value!=null,count:s.count,invested:s.invested,value:s.value,gain:s.gain,roi:s.gainPct,nav:s.nav,navDate:s.navDate,avgNav:s.avgNav,
+        vc:null,pc:null,mos:null,redR:null,ltR:null,shInv:null,shVal:null,drift:null,shGain:null,xirr:null,xAuto:false,nTrend:null,risk:null,ls:null};
+      if(s.value!=null){
+        o.vc=s.invested>0?s.value/s.invested:null;
+        o.pc=s.avgNav>0?s.nav/s.avgNav:null;
+        o.mos=s.nav>0&&s.avgNav!=null?(s.nav-s.avgNav)/s.nav*100:null;
+        o.redR=s.value>0?s.red.value/s.value*100:null;
+        o.ltR=s.value>0?s.lt.value/s.value*100:null;
+        o.shInv=totI>0?s.invested/totI*100:null;o.shVal=totV>0?s.value/totV*100:null;
+        o.drift=(o.shVal!=null&&o.shInv!=null)?o.shVal-o.shInv:null;
+        o.shGain=Math.abs(totG)>0.005?s.gain/totG*100:null;
+        if(o.shVal!=null)hh+=(o.shVal/100)*(o.shVal/100);
+        let xv=s.navDate&&xm[s.navDate]!=null?xm[s.navDate]:null,xa=false;
+        if(xv==null&&s.navDate){const a=xirrAt(f,navs[f.id]||{},s.navDate);if(a!=null){xv=a;xa=true;}}
+        o.xirr=xv;o.xAuto=xa;
+      }
+      if(sr.length>=2){
+        const a=sr[0],b=sr[sr.length-1];
+        o.nTrend={d0:a.date,n0:a.nav,d1:b.date,n1:b.nav,chg:b.nav-a.nav,idx:b.nav/a.nav*100,pct:(b.nav/a.nav-1)*100,points:sr.length,days:d2n(b.date)-d2n(a.date)};
+        const rets=[];for(let i=1;i<sr.length;i++)if(d2n(sr[i].date)-d2n(sr[i-1].date)<=7)rets.push((sr[i].nav/sr[i-1].nav-1)*100);
+        let peak=sr[0].nav,dd=0;sr.forEach(x=>{if(x.nav>peak)peak=x.nav;const d=(x.nav/peak-1)*100;if(d<dd)dd=d;});
+        if(rets.length>=2){
+          const m=rets.reduce((x,y)=>x+y,0)/rets.length,sd=Math.sqrt(rets.reduce((x,y)=>x+(y-m)*(y-m),0)/(rets.length-1));
+          o.risk={n:rets.length,mean:m,sd:sd,rpr:sd>0?m/sd:null,pos:rets.filter(x=>x>0).length/rets.length*100,best:Math.max.apply(null,rets),worst:Math.min.apply(null,rets),dd:dd};
+        }
+      }
+      if(sr.length>=3){
+        const x0=d2n(sr[0].date),n=sr.length;let sx=0,sy=0,sxy=0,sxx=0;
+        sr.forEach(p=>{const x=d2n(p.date)-x0;sx+=x;sy+=p.nav;sxy+=x*p.nav;sxx+=x*x;});
+        const den=n*sxx-sx*sx;
+        if(den>0){
+          const b=(n*sxy-sx*sy)/den,a=(sy-b*sx)/n,my=sy/n;let sse=0,sst=0;
+          sr.forEach(p=>{const e=p.nav-(a+b*(d2n(p.date)-x0));sse+=e*e;sst+=(p.nav-my)*(p.nav-my);});
+          const xl=d2n(sr[n-1].date)-x0,fit=a+b*xl;
+          o.ls={n:n,a:a,b:b,r2:sst>0?1-sse/sst:null,perDayPct:my>0?b/my*100:null,fit:fit,dev:fit>0?(sr[n-1].nav-fit)/fit*100:null,mean:my};
+        }
+      }
+      A.funds.push(o);
+    });
+    A.total={invested:totI,value:totV,gain:totG,roi:P.gainPct,vc:totI>0?totV/totI:null,redR:totV>0?P.red/totV*100:null,ltR:totV>0?P.lt.value/totV*100:null,
+      eff:hh>0?1/hh:null,withNav:P.withNav,count:P.count,first:P.first};
+    /* 3. Variance: usual SIP (standard) vs actual, this month + since first SIP */
+    const lm=L.months.find(m=>m.ym===A.ym)||L.months[L.months.length-1];
+    if(lm){
+      const rows=[];
+      funds.forEach(f=>{
+        const lots=f.lots||[];if(!lots.length)return;
+        const fk=lots.reduce((a,l)=>l.date<a?l.date:a,lots[0].date).slice(0,7);
+        const std=+f.sipAmount>0?+f.sipAmount:null,act=lm.per[f.id].inv;
+        const ms=L.months.filter(m=>m.ym>=fk&&m.ym<=lm.ym);
+        const el=ms.length,iv=ms.filter(m=>m.per[f.id].inv>0).length,ca=ms.reduce((a,m)=>a+m.per[f.id].inv,0);
+        rows.push({id:f.id,name:f.name,std:std,act:act,v:std!=null?act-std:null,vPct:std>0?(act-std)/std*100:null,
+          elapsed:el,invested:iv,missed:el-iv,consistency:el>0?iv/el*100:null,
+          cumStd:std!=null?std*el:null,cumAct:ca,cumV:std!=null?ca-std*el:null});
+      });
+      const t={std:0,act:0,cumStd:0,cumAct:0,n:0};
+      rows.forEach(r=>{if(r.std!=null){t.std+=r.std;t.act+=r.act;t.cumStd+=r.cumStd;t.cumAct+=r.cumAct;t.n++;}});
+      t.v=t.n?t.act-t.std:null;t.vPct=t.std>0?t.v/t.std*100:null;t.cumV=t.n?t.cumAct-t.cumStd:null;
+      A.variance={ym:lm.ym,rows:rows,tot:t};
+    }
+    return A;
+  }
+  return{d2n,n2d,addDays,addYears,addMonths,todayStr,parseDate,num,round3,lastKey,ymd,fundStats,history,xirrAt,portfolio,ledger,analysis};
+})();
+/*CALC-END*/
+</script>
+
+<script>
+(function(){
+'use strict';
+const C=Calc;
+const $=(s,r)=>(r||document).querySelector(s);
+const $$=(s,r)=>Array.from((r||document).querySelectorAll(s));
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtDate=s=>{if(!s)return'—';const a=s.split('-');return(+a[2])+' '+MON[+a[1]-1]+' '+a[0];};
+const NF={};[0,1,2,3,4].forEach(d=>NF[d]=new Intl.NumberFormat('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d}));
+const ok=x=>x!=null&&isFinite(x);
+const num=(x,d=2)=>ok(x)?NF[d].format(x):'—';
+const inr=(x,d=2)=>{if(!ok(x))return'—';const r=Math.round(Math.abs(x)*Math.pow(10,d));return(x<0&&r>0?'-':'')+'₹'+NF[d].format(Math.abs(x));};
+const sInr=(x,d=2)=>{if(!ok(x))return'—';const r=Math.round(Math.abs(x)*Math.pow(10,d));return(x>0&&r>0?'+':'')+inr(x,d);};
+const sPct=(x,d=2)=>{if(!ok(x))return'—';const r=Math.round(Math.abs(x)*Math.pow(10,d));return(x>0&&r>0?'+':(x<0&&r>0?'-':''))+NF[d].format(Math.abs(x))+'%';};
+const cls=x=>!ok(x)||Math.abs(x)<0.005?'':(x>0?'pos':'neg');
+const arrow=x=>!ok(x)||Math.abs(x)<0.005?'':(x>0?'▲ ':'▼ ');
+const money=(x,d=2)=>ok(x)?'<span class="'+cls(x)+'">'+arrow(x)+sInr(x,d)+'</span>':'—';
+const pct=(x,d=2)=>ok(x)?'<span class="'+cls(x)+'">'+arrow(x)+sPct(x,d)+'</span>':'—';
+const chg=(a,p)=>ok(a)?'<span class="'+cls(a)+'">'+arrow(a)+sInr(a)+(ok(p)?' ('+sPct(p)+')':'')+'</span>':'—';
+const dur=s=>{if(!s)return'—';const p=[];if(s.y)p.push(s.y+' ವರ್ಷ');if(s.y||s.m)p.push(s.m+' ತಿಂಗಳು');p.push(s.d+' ದಿನ');return p.join(' ');};
+const newId=p=>p+Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4);
+
+/* ---------- state ---------- */
+let S={funds:[],navs:{},xirr:{}};
+let loaded=false;
+const UI={tab:'home',fund:null,dFund:null,dDate:null,mFund:null,mDate:null,saved:null,savedM:null,navAll:false};
+const Demo={on:false,real:null};
+const find=id=>S.funds.find(f=>f.id===id);
+const emptyS=()=>({funds:[],navs:{},xirr:{}});
+function latestX(fid,upTo){
+  const m=S.xirr[fid]||{};let k=null;
+  for(const d in m){if((!upTo||d<=upTo)&&(k===null||d>k))k=d;}
+  return k?{date:k,val:m[k]}:null;
+}
+function xInfo(f){
+  const nm=S.navs[f.id]||{},xm=S.xirr[f.id]||{},d=C.lastKey(nm);
+  if(!d)return latestX(f.id);
+  if(xm[d]!=null)return{val:xm[d],date:d,auto:false};
+  const a=C.xirrAt(f,nm,d);
+  if(a!=null)return{val:a,date:d,auto:true};
+  return latestX(f.id);
+}
+const xTxt=x=>x?(x.auto?'≈':'')+num(x.val,2)+'%':'—';
+let SYNC=null;
+function syncLine(){
+  if(!SYNC||!SYNC.lastRun)return'';
+  const t=new Date(SYNC.lastRun);if(isNaN(t))return'';
+  const when=t.toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true});
+  return'<div class="notice">🔄 NAV ತಾನಾಗಿ update ಆದದ್ದು: <b>'+esc(when)+'</b>'+(SYNC.summary?' · '+esc(String(SYNC.summary).slice(0,140)):'')+'</div>';
+}
+function setNavLocal(fid,date,v,x){
+  (S.navs[fid]=S.navs[fid]||{})[date]=v;
+  if(x!=null)(S.xirr[fid]=S.xirr[fid]||{})[date]=x;
+}
+
+/* ---------- storage ---------- */
+const Store={
+  mode:'local',col:null,chains:{},known:new Set(),
+  q(id,fn){const p=(this.chains[id]||Promise.resolve()).catch(()=>{}).then(fn);this.chains[id]=p;return p;},
+  saveLocal(){if(Demo.on)return;try{localStorage.setItem('sip.v2',JSON.stringify({funds:S.funds,navs:S.navs,xirr:S.xirr}));}catch(e){}},
+  loadLocal(){try{const r=localStorage.getItem('sip.v2');if(r){const d=JSON.parse(r);return{funds:d.funds||[],navs:d.navs||{},xirr:d.xirr||{}};}}catch(e){}return emptyS();},
+  fundDoc(f){return JSON.parse(JSON.stringify({type:'fund',id:f.id,name:f.name,exitDays:f.exitDays==null?0:f.exitDays,sipAmount:f.sipAmount==null?null:f.sipAmount,created:f.created||0,lots:f.lots||[]}));},
+  yearDoc(navs,xirr,fid,year){
+    const v={},x={},nm=navs[fid]||{},xm=xirr[fid]||{};
+    for(const k in nm)if(k.slice(0,4)===String(year))v[k]=nm[k];
+    for(const k in xm)if(k.slice(0,4)===String(year))x[k]=xm[k];
+    return{type:'nav',fundId:fid,year:+year,v:v,x:x};
+  },
+  yearIds(navs,xirr,fid){const ys={};[navs[fid],xirr[fid]].forEach(m=>{for(const k in(m||{}))ys[k.slice(0,4)]=1;});return Object.keys(ys);},
+  skip(){if(Demo.on)return true;if(this.mode==='local'){this.saveLocal();return true;}return false;},
+  saveFund(f){if(this.skip())return Promise.resolve();this.known.add(f.id);return this.q(f.id,()=>this.col.doc(f.id).set(this.fundDoc(f)));},
+  delFund(f,navsSnap,xSnap){
+    if(this.skip())return Promise.resolve();
+    const ids=[f.id].concat(this.yearIds(navsSnap,xSnap,f.id).map(y=>'n_'+f.id+'_'+y));
+    return Promise.all(ids.map(id=>{this.known.delete(id);return this.q(id,()=>this.col.doc(id).delete());}));
+  },
+  setNav(fid,date,val,xv){
+    if(this.skip())return Promise.resolve();
+    const year=date.slice(0,4),id='n_'+fid+'_'+year;this.known.add(id);
+    return this.q(id,async()=>{
+      const ref=this.col.doc(id),u={v:{[date]:val}};if(xv!=null)u.x={[date]:xv};
+      try{await ref.update(u);}catch(e){await ref.set(this.yearDoc(S.navs,S.xirr,fid,year));}
+    });
+  },
+  rewriteYear(fid,date){
+    if(this.skip())return Promise.resolve();
+    const year=date.slice(0,4),id='n_'+fid+'_'+year;this.known.add(id);
+    return this.q(id,()=>this.col.doc(id).set(this.yearDoc(S.navs,S.xirr,fid,year)));
+  },
+  async replaceAll(d){
+    if(Demo.on)return;
+    if(this.mode==='local'){S=d;this.saveLocal();return;}
+    const docs=[];
+    d.funds.forEach(f=>docs.push({id:f.id,data:this.fundDoc(f)}));
+    d.funds.forEach(f=>this.yearIds(d.navs,d.xirr,f.id).forEach(y=>docs.push({id:'n_'+f.id+'_'+y,data:this.yearDoc(d.navs,d.xirr,f.id,y)})));
+    const target=new Set(docs.map(x=>x.id));
+    for(const id of Array.from(this.known)){if(!target.has(id))await this.q(id,()=>this.col.doc(id).delete());}
+    for(const x of docs){await this.q(x.id,()=>this.col.doc(x.id).set(x.data));}
+    this.known=target;
+  }
+};
+function fromDocs(docs){
+  const funds=[],navs={},xirr={};let sync=null;
+  docs.forEach(d=>{
+    const x=d.data();if(!x)return;
+    const c=JSON.parse(JSON.stringify(x));
+    if(c.type==='fund'){funds.push({id:c.id||d.id,name:c.name||'Fund',exitDays:c.exitDays==null?0:c.exitDays,sipAmount:c.sipAmount==null?null:c.sipAmount,created:c.created||0,lots:Array.isArray(c.lots)?c.lots:[]});}
+    else if(c.type==='sync'){sync={lastRun:c.lastRun||null,summary:c.summary||''};}
+    else if(c.type==='nav'&&c.fundId){
+      const m=navs[c.fundId]||(navs[c.fundId]={});for(const k in(c.v||{}))if(c.v[k]>0)m[k]=c.v[k];
+      const xm=xirr[c.fundId]||(xirr[c.fundId]={});for(const k in(c.x||{}))if(isFinite(c.x[k]))xm[k]=c.x[k];
+    }
+  });
+  funds.sort((a,b)=>(a.created-b.created)||a.name.localeCompare(b.name));
+  return{funds,navs,xirr,sync};
+}
+function persist(fn){Promise.resolve().then(fn).catch(e=>{console.error(e);toast('ಉಳಿಸಲು ಆಗಲಿಲ್ಲ — network ನೋಡಿ, ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ');});}
+
+/* ---------- small ui helpers ---------- */
+let tt=null;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800);}
+function openSheet(html){
+  const L=$('#layer');
+  L.innerHTML='<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true">'+html+'</div></div>';
+  const sc=$('#scrim');sc.addEventListener('click',e=>{if(e.target===sc)closeSheet();});
+  return sc.querySelector('.sheet');
+}
+function closeSheet(){$('#layer').innerHTML='';}
+function confirmSheet(title,msg,okLabel,fn){
+  const s=openSheet('<h3>'+esc(title)+'</h3><p>'+esc(msg)+'</p><div class="acts"><button class="btn ghost" id="cNo">ರದ್ದು · Cancel</button><button class="btn" id="cYes">'+esc(okLabel)+'</button></div>');
+  $('#cNo',s).onclick=closeSheet;$('#cYes',s).onclick=()=>{closeSheet();fn();};
+}
+function fundOptions(sel,mark){
+  return S.funds.map(f=>'<option value="'+f.id+'"'+(f.id===sel?' selected':'')+'>'+(mark&&mark(f)?'✓ ':'')+esc(f.name)+'</option>').join('');
+}
+function nextAfter(cur,needs){
+  const n=S.funds.length;if(n<2)return null;
+  const i=S.funds.findIndex(f=>f.id===cur);
+  for(let k=1;k<n;k++){const f=S.funds[(i+k)%n];if(needs(f))return f.id;}
+  return null;
+}
+
+/* ---------- shared result blocks ---------- */
+function sinceBlock(s,first){
+  if(!s)return'<p class="muted">ಇನ್ನೂ SIP ಸೇರಿಸಿಲ್ಲ.</p>';
+  return'<div class="since"><div class="since-main">'+dur(s)+'</div><div class="since-sub">ಮೊದಲ ಹೂಡಿಕೆ '+fmtDate(first)+' ರಿಂದ ಇಂದಿನವರೆಗೆ</div><div class="chips"><span class="chip">'+s.y+' ವರ್ಷ</span><span class="chip">'+s.months+' ತಿಂಗಳು</span><span class="chip">'+s.days+' ದಿನ</span></div></div>';
+}
+function cell(l,v,sub){return'<div><div class="l">'+l+'</div><div class="v">'+v+'</div>'+(sub?'<div class="s">'+sub+'</div>':'')+'</div>';}
+function ltstTable(s){
+  const L=s.lt,T=s.st;
+  const r=(l,a,b)=>'<tr><td>'+l+'</td><td>'+a+'</td><td>'+b+'</td></tr>';
+  return'<div class="scroll"><table class="tbl"><thead><tr><th></th><th>Long term<br><small>&gt; 1 year</small></th><th>Short term<br><small>&lt; 1 year</small></th></tr></thead><tbody>'+
+    r('Units',num(L.units,3),num(T.units,3))+r('Invested',inr(L.invested),inr(T.invested))+r('Current value',inr(L.value),inr(T.value))+
+    r('Returns',money(L.gain),money(T.gain))+r('Returns %',pct(L.pct),pct(T.pct))+'</tbody></table></div>';
+}
+function resultsHTML(f,s,xv){
+  const today=C.todayStr();
+  if(s.nav==null)return'<p class="muted">NAV ಹಾಕಿದ ಮೇಲೆ ಲೆಕ್ಕ ಇಲ್ಲಿ ಕಾಣುತ್ತದೆ.</p>';
+  const stale=s.navDate!==today;
+  let h='<div class="kv">';
+  h+=cell('Current NAV',num(s.nav,4),fmtDate(s.navDate)+(stale?' · ಹಳೆಯದು':''));
+  h+=cell('Average NAV',num(s.avgNav,4),'Invested ÷ Units');
+  h+=cell('Units',num(s.units,3));
+  h+=cell('Invested',inr(s.invested));
+  h+=cell('Current value',inr(s.value));
+  h+=cell('XIRR',xTxt(xv),xv?(xv.auto?'app ಲೆಕ್ಕ · ':'')+fmtDate(xv.date):'28 ದಿನದ ನಂತರ ಲೆಕ್ಕ ಆಗುತ್ತದೆ');
+  h+=cell('Total returns',money(s.gain),pct(s.gainPct));
+  h+=cell('1-day returns',s.day==null?'—':money(s.day),s.day==null?(s.prevDate?'ಹಿಂದಿನ NAV ತುಂಬ ಹಳೆಯದು':'ಹಿಂದಿನ NAV ಇಲ್ಲ'):pct(s.dayPct)+' · vs '+fmtDate(s.prevDate));
+  h+='</div>';
+  if(!s.count)return h+'<p class="muted" style="margin-top:10px">ಈ fund ಗೆ ಇನ್ನೂ SIP ಸೇರಿಸಿಲ್ಲ — Monthly SIP tab ನಲ್ಲಿ ಹಾಕಿ.</p>';
+  h+='<div class="sec"><h2>ಎಷ್ಟು ಸಮಯ ಆಯ್ತು · Time invested</h2></div>'+sinceBlock(s.since,s.first);
+  h+='<div class="sec"><h2>Long term / Short term</h2></div>'+ltstTable(s);
+  h+='<div class="sec"><h2>Redeemable units</h2></div><div class="kv">';
+  h+=cell('Redeemable now',num(s.red.units,3)+' units',inr(s.red.value)+(s.exitDays>0?' · exit load '+s.exitDays+' ದಿನ ಕಳೆದಿದೆ':' · exit load ಇಲ್ಲ'));
+  h+=cell('Locked (exit load)',num(s.lock.units,3)+' units',s.nextRed?num(s.nextRed.units,3)+' units free · '+fmtDate(s.nextRed.date):'ಎಲ್ಲವೂ free');
+  h+='</div>';
+  if(s.nextLT)h+='<p class="muted" style="font-size:12.5px;margin:8px 0 0">'+num(s.nextLT.units,3)+' units '+fmtDate(s.nextLT.date)+' ರಿಂದ Long term ಆಗುತ್ತವೆ.</p>';
+  return h;
+}
+/* ---------- returns graphs (Total returns: green/red line, 1-day returns: blue/red bars) ---------- */
+const RC={W:360,L:54,R:12};
+const shortD=s=>{const a=s.split('-');return(+a[2])+' '+MON[+a[1]-1];};
+function rcChart(o){
+  const W=RC.W,L=RC.L,R=RC.R,T=10,H=o.h,B=H-22,pw=W-L-R,n=o.pts.length;
+  const vals=o.pts.map(p=>p[1]).filter(ok);
+  if(!vals.length)return'<p class="muted" style="font-size:13px">ಇನ್ನೂ ಲೆಕ್ಕ ಆಗಿಲ್ಲ.</p>';
+  const mx=Math.max(0,Math.max.apply(null,vals)),mn=Math.min(0,Math.min.apply(null,vals)),rg=(mx-mn)||1;
+  const yt=mx+rg*0.08,yb=mn-rg*0.08,k=(B-T)/(yt-yb),Y=v=>T+(yt-v)*k,zy=Y(0);
+  const X=i=>L+pw*(i+0.5)/n,f1=v=>v.toFixed(1);
+  let li=n-1;while(li>0&&!ok(o.pts[li][1]))li--;
+  const lv=o.pts[li][1];
+  let g='<defs><clipPath id="'+o.id+'p"><rect x="0" y="0" width="'+W+'" height="'+f1(zy)+'"/></clipPath><clipPath id="'+o.id+'n"><rect x="0" y="'+f1(zy)+'" width="'+W+'" height="'+f1(H-zy)+'"/></clipPath></defs>';
+  const ticks=[mx>0&&Y(mx)<zy-12?mx:null,0,mn<0&&Y(mn)>zy+12?mn:null];
+  ticks.forEach(v=>{if(v==null)return;const y=Y(v);
+    if(v!==0)g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+f1(y)+'" y2="'+f1(y)+'" stroke="var(--line)" stroke-width="1"/>';
+    g+='<text x="'+(L-6)+'" y="'+f1(y+3.5)+'" text-anchor="end">'+esc(v===0?'₹0':inr(v,0))+'</text>';});
+  const zline='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+f1(zy)+'" y2="'+f1(zy)+'" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="6 4" opacity=".75"/>';
+  if(o.mode==='line'){
+    let prev=0;const pts=o.pts.map((p,i)=>{const v=ok(p[1])?p[1]:prev;prev=v;return[X(i),Y(v)];});
+    const d=pts.map((q,i)=>(i?'L':'M')+f1(q[0])+' '+f1(q[1])).join(' ');
+    const a=d+' L'+f1(pts[n-1][0])+' '+f1(zy)+' L'+f1(pts[0][0])+' '+f1(zy)+' Z';
+    g+=zline;
+    [['p',o.pc],['n',o.nc]].forEach(c=>{g+='<g clip-path="url(#'+o.id+c[0]+')"><path d="'+a+'" fill="'+c[1]+'" fill-opacity=".13"/><path d="'+d+'" fill="none" stroke="'+c[1]+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></g>';});
+  }else{
+    const bw=Math.max(3,Math.min(10,pw/n*0.6));
+    o.pts.forEach((p,i)=>{
+      const v=p[1];if(!ok(v)||Math.abs(v)<0.005)return;
+      const x0=X(i)-bw/2,y=Y(v),r=Math.min(3,bw/2,Math.abs(y-zy)),up=v>0,e=up?r:-r;
+      const d='M'+f1(x0)+' '+f1(zy)+'V'+f1(y+e)+'Q'+f1(x0)+' '+f1(y)+' '+f1(x0+r)+' '+f1(y)+'H'+f1(x0+bw-r)+'Q'+f1(x0+bw)+' '+f1(y)+' '+f1(x0+bw)+' '+f1(y+e)+'V'+f1(zy)+'Z';
+      g+='<path d="'+d+'" fill="'+(up?o.pc:o.nc)+'"/>';});
+    g+=zline;
+  }
+  g+='<line class="rcx" y1="'+T+'" y2="'+B+'" stroke="var(--muted)" stroke-width="1" opacity=".55" style="display:none"/>';
+  if(o.mode==='line')g+='<circle class="rcd" r="4.5" cx="'+f1(X(li))+'" cy="'+f1(Y(lv))+'" fill="'+(lv<0?o.nc:o.pc)+'" stroke="var(--surface)" stroke-width="2"/>';
+  g+='<text x="'+L+'" y="'+(H-6)+'">'+esc(shortD(o.pts[0][0]))+'</text><text x="'+(W-R)+'" y="'+(H-6)+'" text-anchor="end">'+esc(shortD(o.pts[n-1][0]))+'</text>';
+  g+='<rect x="0" y="0" width="'+W+'" height="'+H+'" fill="transparent"/>';
+  const label=o.title+' graph. Latest '+sInr(lv,2)+' on '+fmtDate(o.pts[li][0])+'. Tap or use arrow keys to read other days.';
+  const svg='<svg class="rc" viewBox="0 0 '+W+' '+H+'" role="img" tabindex="0" aria-label="'+esc(label)+'" data-w="'+W+'" data-l="'+L+'" data-r="'+R+'" data-n="'+n+'" data-zy="'+zy.toFixed(2)+'" data-k="'+k.toFixed(4)+'" data-pc="'+o.pc+'" data-nc="'+o.nc+'" data-pts="'+esc(JSON.stringify(o.pts))+'">'+g+'</svg>';
+  return'<div class="rcb"><div class="rct"><b>'+esc(o.title)+'</b><span class="rk"><i'+(o.mode==='bars'?' class="b"':'')+' style="background:'+o.pc+'"></i>'+esc(o.pl)+'<i'+(o.mode==='bars'?' class="b"':'')+' style="background:'+o.nc+'"></i>'+esc(o.nl)+'</span></div>'+
+    '<div class="rcr"><span class="rd">'+esc(fmtDate(o.pts[li][0]))+'</span><span class="rvw"><i class="sw" style="background:'+(lv<0?o.nc:o.pc)+'"></i><b class="rv">'+esc(sInr(lv,2))+'</b></span></div>'+svg+'</div>';
+}
+function returnsGraphs(f){
+  const rows=C.history(f,S.navs[f.id]||{},S.xirr[f.id]||{}).slice(-60);
+  if(rows.length<2)return'<p class="muted" style="font-size:13px;margin:8px 0">NAV ಹಾಕಿದ ಮೇಲೆ graph ಬರುತ್ತದೆ.</p>';
+  const r2=v=>ok(v)?Math.round(v*100)/100:null;
+  return rcChart({id:'rcA',mode:'line',h:150,title:'Total returns (₹)',pl:'ಲಾಭ',nl:'ನಷ್ಟ',pc:'var(--pos)',nc:'var(--neg)',pts:rows.map(r=>[r.date,r2(r.gain)])})+
+    rcChart({id:'rcB',mode:'bars',h:124,title:'1-day returns (₹)',pl:'ಏರಿಕೆ',nl:'ಇಳಿಕೆ',pc:'var(--blue)',nc:'var(--neg)',pts:rows.map(r=>[r.date,r2(r.day)])});
+}
+function rcSet(svg,i){
+  let pts;try{pts=JSON.parse(svg.getAttribute('data-pts'));}catch(e){return;}
+  const p=pts[i];if(!p)return;
+  const W=+svg.dataset.w,L=+svg.dataset.l,R=+svg.dataset.r,n=pts.length,x=L+(W-L-R)*(i+0.5)/n,v=p[1];
+  svg.dataset.i=i;
+  const cx=svg.querySelector('.rcx');if(cx){cx.setAttribute('x1',x);cx.setAttribute('x2',x);cx.style.display='';}
+  const dot=svg.querySelector('.rcd');
+  if(dot){if(ok(v)){dot.setAttribute('cx',x);dot.setAttribute('cy',(+svg.dataset.zy)-v*(+svg.dataset.k));dot.setAttribute('fill',v<0?svg.dataset.nc:svg.dataset.pc);dot.style.display='';}else dot.style.display='none';}
+  const box=svg.closest('.rcb');
+  if(box){box.querySelector('.rd').textContent=fmtDate(p[0]);box.querySelector('.rv').textContent=ok(v)?sInr(v,2):'—';box.querySelector('.sw').style.background=v<0?svg.dataset.nc:svg.dataset.pc;}
+}
+function rcIdx(svg,ev){
+  const r=svg.getBoundingClientRect(),W=+svg.dataset.w,L=+svg.dataset.l,R=+svg.dataset.r,n=+svg.dataset.n;
+  const x=(ev.clientX-r.left)/r.width*W;
+  return Math.max(0,Math.min(n-1,Math.floor((x-L)/(W-L-R)*n)));
+}
+
+/* ---------- Excel-style date-wise table ---------- */
+const XL_HEAD=['Date','Invested','Current','Total<br>Returns','% age','1 day<br>Returns','% age','Long Term<br>(&gt;1Y)','Short term<br>(&lt;1Y)','Current<br>NAV','AVG<br>NAV','Redeemable<br>Unit','Per<br>Unit','XIRR','Days','Months','Years'];
+const dmy=s=>{const a=s.split('-');return a[2]+'-'+MON[+a[1]-1]+'-'+a[0];};
+function sg(x,d,suf){
+  if(!ok(x))return'—';
+  const r=Math.round(Math.abs(x)*Math.pow(10,d));
+  return'<span class="'+cls(x)+'">'+(x<0&&r>0?'-':'')+NF[d].format(Math.abs(x))+(suf||'')+'</span>';
+}
+function xlTable(f,navMap,xMap,pvDate){
+  const rows=C.history(f,navMap,xMap);
+  if(!rows.length)return'<div class="muted" style="padding:14px;font-size:13.5px">'+(f.lots.length?'NAV ಹಾಕಿದ ಮೇಲೆ ಇಲ್ಲಿ ದಿನಾಂಕ-ವಾರು ಸಾಲುಗಳು ಬರುತ್ತವೆ.':'ಮೊದಲು Monthly SIP ನಲ್ಲಿ ಹೂಡಿಕೆ ಹಾಕಿ — ನಂತರ ಇಲ್ಲಿ ಸಾಲುಗಳು ಬರುತ್ತವೆ.')+'</div>';
+  let h='<table class="xl"><thead><tr>'+XL_HEAD.map(t=>'<th scope="col">'+t+'</th>').join('')+'</tr></thead><tbody>';
+  rows.forEach(r=>{
+    const pv=r.date===pvDate;
+    h+='<tr'+(pv?' class="pvr"':'')+'><td>'+(pv?esc(dmy(r.date))+' *':'<button class="dbtn" data-act="editNav" data-fid="'+f.id+'" data-date="'+r.date+'">'+esc(dmy(r.date))+'</button>')+'</td>'+
+      '<td>'+num(r.invested,2)+'</td><td>'+num(r.value,2)+'</td><td>'+sg(r.gain,2)+'</td><td>'+sg(r.gainPct,2,'%')+'</td>'+
+      '<td>'+sg(r.day,2)+'</td><td>'+sg(r.dayPct,2,'%')+'</td><td>'+num(r.lt,2)+'</td><td>'+num(r.st,2)+'</td>'+
+      '<td>'+num(r.nav,4)+'</td><td>'+num(r.avgNav,2)+'</td><td>'+num(r.red,3)+'</td><td>'+sg(r.perUnit,2)+'</td>'+
+      '<td>'+(r.xirr==null?'—':(r.xAuto?'<span class="xa">≈'+num(r.xirr,2)+'%</span>':num(r.xirr,2)+'%'))+'</td><td>'+r.days+'</td><td>'+r.months+'</td><td>'+r.years+'</td></tr>';
+  });
+  return h+'</tbody></table>';
+}
+function xlSection(f,navMap,xMap,size){
+  return'<div class="xlw'+(size?' '+size:'')+'" id="xl" data-fid="'+f.id+'" tabindex="0" role="region" aria-label="ದಿನಾಂಕ-ವಾರು ಟೇಬಲ್">'+xlTable(f,navMap,xMap,null)+'</div>'+
+    '<p class="muted xlnote">ಬದಿಗೆ scroll ಮಾಡಿ ಎಲ್ಲ columns ನೋಡಿ · ದಿನಾಂಕ ಒತ್ತಿದರೆ ಆ ದಿನದ NAV / XIRR ತಿದ್ದಬಹುದು · ≈ ಇದ್ದರೆ XIRR ಅನ್ನು app ಲೆಕ್ಕ ಹಾಕಿದೆ</p>';
+}
+function setXl(w,html){
+  const atB=w.scrollTop+w.clientHeight>=w.scrollHeight-4,t=w.scrollTop,l=w.scrollLeft;
+  w.innerHTML=html;w.scrollLeft=l;w.scrollTop=atB?w.scrollHeight:t;
+}
+
+/* ---------- views ---------- */
+function splash(){return'<div class="spin">ಡೇಟಾ ಲೋಡ್ ಆಗುತ್ತಿದೆ…<div id="slow"></div></div>';}
+function onboard(){
+  return'<div class="empty"><h2>ಮೊದಲು ನಿಮ್ಮ funds ಸೇರಿಸಿ</h2><p class="muted" style="margin:0 0 10px">ಒಂದೊಂದು ಸಾಲಿಗೆ ಒಂದು fund ಹೆಸರು ಬರೆಯಿರಿ. ಎಲ್ಲ ಹೆಸರುಗಳನ್ನೂ ಒಟ್ಟಿಗೇ paste ಮಾಡಬಹುದು. ಅವು ಎಲ್ಲ ಕಡೆ dropdown ನಲ್ಲಿ ಕಾಣುತ್ತವೆ.</p><button class="btn block" data-act="addFunds">Funds ಸೇರಿಸಿ</button><button class="btn ghost block" data-act="demo">Demo ಡೇಟಾದೊಂದಿಗೆ ನೋಡಿ</button></div>';
+}
+function homeView(today){
+  if(!S.funds.length)return onboard();
+  const P=C.portfolio(S.funds,S.navs,today);
+  const has=P.withNav>0;
+  let h='<section class="hero"><div class="hrow"><span class="lbl">Current value</span><span class="lbl">'+(P.latestNav?'NAV: '+fmtDate(P.latestNav):'')+'</span></div>';
+  h+='<div class="hero-val">'+(has?inr(P.value,0):'—')+'</div><div class="hgrid">';
+  h+='<div><span class="lbl">Invested</span><b>'+(has?inr(P.invested,0):'—')+'</b></div>';
+  h+='<div><span class="lbl">Total returns</span><b>'+(has?money(P.gain):'—')+'</b><small>'+(has?pct(P.gainPct):'')+'</small></div>';
+  h+='<div><span class="lbl">1-day returns</span><b>'+(P.hasDay?money(P.day):'—')+'</b><small>'+(P.hasDay?pct(P.dayPct):'')+'</small></div>';
+  h+='<div><span class="lbl">Redeemable value</span><b>'+(has?inr(P.red,0):'—')+'</b><small>exit load ಇಲ್ಲದೆ</small></div></div></section>';
+  h+='<div class="chips" style="margin:0 0 4px"><button class="chip" style="border:0;cursor:pointer;'+(P.fresh<P.count?'background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)':'')+'" data-act="tab" data-tab="daily">ಇಂದು NAV ಹಾಕಿದ್ದು '+P.fresh+'/'+P.count+'</button>'+(P.missing?'<span class="chip st">'+P.missing+' funds ಗೆ NAV ಇಲ್ಲ</span>':'')+'</div>';
+  h+='<div class="sec"><h2>ಎಷ್ಟು ಸಮಯ ಆಯ್ತು · Since first SIP</h2></div>'+sinceBlock(P.since,P.first);
+  if(has){
+    h+='<div class="sec"><h2>Long term / Short term</h2></div><div class="scroll"><table class="tbl"><thead><tr><th></th><th>Long term<br><small>&gt; 1 year</small></th><th>Short term<br><small>&lt; 1 year</small></th></tr></thead><tbody>';
+    h+='<tr><td>Invested</td><td>'+inr(P.lt.invested)+'</td><td>'+inr(P.st.invested)+'</td></tr>';
+    h+='<tr><td>Current value</td><td>'+inr(P.lt.value)+'</td><td>'+inr(P.st.value)+'</td></tr>';
+    h+='<tr><td>Returns</td><td>'+money(P.lt.gain)+'</td><td>'+money(P.st.gain)+'</td></tr>';
+    h+='<tr><td>Returns %</td><td>'+pct(P.lt.pct)+'</td><td>'+pct(P.st.pct)+'</td></tr></tbody></table></div>';
+  }
+  h+='<div class="sec"><h2>Funds · '+S.funds.length+'</h2></div>';
+  P.rows.forEach(r=>{
+    const f=r.f,s=r.s,x=xInfo(f);
+    h+='<button class="frow" data-act="open" data-id="'+f.id+'"><div class="r1"><span class="nm">'+esc(f.name)+'</span><span class="val">'+(s.value!=null?inr(s.value):'—')+'</span></div>';
+    if(s.nav==null){h+='<div class="r2"><span class="warn">NAV ಇನ್ನೂ ಹಾಕಿಲ್ಲ</span></div>';}
+    else{
+      h+='<div class="r2"><span class="'+(s.navDate===today?'':'warn')+'">NAV '+num(s.nav,4)+' · '+fmtDate(s.navDate)+'</span><span>1D '+(s.day==null?'—':chg(s.day,s.dayPct))+'</span></div>';
+      h+='<div class="r2"><span>Total '+(s.count?chg(s.gain,s.gainPct):'—')+'</span><span>XIRR '+xTxt(x)+'</span></div>';
+    }
+    h+='</button>';
+  });
+  return h;
+}
+function dailyView(today){
+  if(!S.funds.length)return onboard();
+  const date=UI.dDate||today;
+  if(!find(UI.dFund))UI.dFund=S.funds[0].id;
+  const f=find(UI.dFund),nm=S.navs[f.id]||{},xm=S.xirr[f.id]||{};
+  const done=S.funds.filter(g=>(S.navs[g.id]||{})[date]!=null).length;
+  let h='<p class="muted lead">Fund ಆರಿಸಿ, ಇಂದಿನ <b>Current NAV</b> ಹಾಕಿ ಉಳಿಸಿ. <b>XIRR</b> ಖಾಲಿ ಬಿಟ್ಟರೆ app ತಾನೇ ಲೆಕ್ಕ ಹಾಕುತ್ತದೆ.</p>'+syncLine();
+  if(UI.saved)h+='<div class="notice">'+UI.saved+'</div>';
+  h+='<div class="pchips"><span class="chip'+(done<S.funds.length?' st':'')+'">'+(date===today?'ಇಂದು':fmtDate(date))+' ಹಾಕಿದ್ದು '+done+'/'+S.funds.length+'</span></div>';
+  h+='<div class="dfrow"><div><label class="f" for="dDate">Date</label><input type="date" id="dDate" value="'+date+'" max="'+today+'"></div><div><label class="f" for="dFund">Fund · ಆಯ್ಕೆ</label><select id="dFund">'+fundOptions(f.id,g=>(S.navs[g.id]||{})[date]!=null)+'</select></div></div>';
+  h+='<div class="grid2"><div><label class="f" for="dNav">Current NAV</label><input class="go" id="dNav" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="45.1234" value="'+(nm[date]!=null?nm[date]:'')+'"></div>';
+  h+='<div><label class="f" for="dX">XIRR % (ಬೇಕಿದ್ದರೆ)</label><input class="go" id="dX" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="14.25" value="'+(xm[date]!=null?xm[date]:'')+'"></div></div>';
+  h+='<div class="pv" id="dPv"></div><div class="act4"><button class="btn soft" data-act="addFunds">Add</button><button class="btn" data-act="saveDaily">Save</button><button class="btn ghost" data-act="modFund">Modify</button><button class="btn danger" data-act="delDaily">Delete</button></div>';
+  h+='<div class="sec"><h2>ದಿನಾಂಕ-ವಾರು · Excel ತರಹ</h2><span class="muted" style="font-size:12px">ಮೊತ್ತ ₹ ನಲ್ಲಿ</span></div>'+xlSection(f,nm,xm,'sm');
+  h+='<div class="sec"><h2>Returns graph · ಲಾಭ / ನಷ್ಟ</h2></div>'+returnsGraphs(f);
+  h+='<div class="sec"><h2>ತಾನಾಗಿ ಲೆಕ್ಕ ಆದದ್ದು · Auto-calculated</h2><button class="chip" style="border:0;cursor:pointer" data-act="open" data-id="'+f.id+'">ಪೂರ್ಣ ವಿವರ</button></div><div id="res"></div>';
+  return h;
+}
+function updateDaily(){
+  const f=find(UI.dFund);if(!f||!$('#dNav'))return;
+  const today=C.todayStr(),date=$('#dDate').value||today;
+  const raw=$('#dNav').value.trim(),xr=$('#dX').value.trim();
+  const m=Object.assign({},S.navs[f.id]||{});for(const k in m)if(k>date)delete m[k];
+  let pv='',v=null;
+  if(raw){
+    v=C.num(raw);
+    if(!(v>0)){pv='<span class="neg">NAV ಸರಿಯಾದ ಸಂಖ್ಯೆ ಹಾಕಿ</span>';v=null;}
+    else m[date]=v;
+  }
+  const s=C.fundStats(f,m,today);
+  let xv=null;
+  if(xr){const t=C.num(xr);if(isFinite(t))xv={date:date,val:t};else pv='<span class="neg">XIRR ಸರಿಯಾದ ಸಂಖ್ಯೆ ಹಾಕಿ</span>';}
+  if(!xv){
+    const xs=S.xirr[f.id]||{};
+    if(xs[date]!=null)xv={date:date,val:xs[date],auto:false};
+    else{const a=C.xirrAt(f,m,date);xv=a!=null?{date:date,val:a,auto:true}:latestX(f.id,date);}
+  }
+  if(v!=null&&s.prevNav&&s.navDate===date&&s.prevDate!==date){
+    const ch=(v/s.prevNav-1)*100;
+    if(Math.abs(ch)>15)pv='<span class="neg">⚠ ಹಿಂದಿನ NAV ('+num(s.prevNav,4)+') ಗಿಂತ '+sPct(ch,1)+' ಬದಲಾವಣೆ — ಸರಿಯಾಗಿ ಹಾಕಿದ್ದೀರಾ?</span>';
+  }
+  $('#dPv').innerHTML=pv;
+  $('#res').innerHTML=resultsHTML(f,s,xv);
+  const w=$('#xl');
+  if(w){
+    const sn=S.navs[f.id]||{},sx=S.xirr[f.id]||{},fm=Object.assign({},sn),xm2=Object.assign({},sx);
+    let dirty=false;
+    if(v!=null){fm[date]=v;if(sn[date]!==v)dirty=true;}
+    if(xr){const t2=C.num(xr);if(isFinite(t2)){xm2[date]=t2;if(sx[date]!==t2)dirty=true;}}
+    setXl(w,xlTable(f,fm,xm2,dirty?date:null));
+  }
+}
+/* ---------- Calculations (Management-Accounting style analysis) ---------- */
+function calcHTML(today){
+  if(!S.funds.some(f=>f.lots.length))return'';
+  const A=C.analysis(S.funds,S.navs,S.xirr,today),T=A.total,O=UI.calcOpen||{};
+  const pp=(x,d=2)=>ok(x)?num(x,d)+'%':'—';
+  const xx=(x,d=2)=>ok(x)?num(x,d)+'×':'—';
+  const sg=(x,d=2)=>ok(x)?'<span class="'+cls(x)+'">'+sPct(x,d)+'</span>':'—';
+  const sm=(x,d=0)=>ok(x)?'<span class="'+cls(x)+'">'+sInr(x,d)+'</span>':'—';
+  const nm=x=>{const n=String(x.name||'').replace(/\s+(Fund\s+)?(Direct\s+)?(Plan\s+)?(-\s*)?(Growth|IDCW)\b.*$/i,'').replace(/\s+Fund$/i,'').trim();return esc(n||x.name);};
+  const fml=(a,b)=>'<div class="fml">'+a+(b?'<div class="eg">'+b+'</div>':'')+'</div>';
+  const tbl=(head,rows,nt)=>'<div class="xlw auto" role="region"><table class="xl an'+(nt?' nt':'')+'"><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+  const sub=(k,title,body)=>'<details class="sub" data-ck="'+k+'"'+(O[k]?' open':'')+'><summary>'+title+'</summary>'+body+'</details>';
+  const note=t=>'<p class="muted xlnote">'+t+'</p>';
+  const fs=A.funds.filter(o=>o.hasNav);
+  let h='';
+  /* ---- summary ---- */
+  const ins=[];
+  if(T.withNav){
+    ins.push('ಒಟ್ಟು ಹೂಡಿಕೆ <b>'+inr(T.invested,0)+'</b> → ಈಗಿನ ಮೌಲ್ಯ <b>'+inr(T.value,0)+'</b> · ROI '+sg(T.roi)+' ('+T.withNav+'/'+T.count+' funds ಗೆ NAV ಇದೆ).');
+    const byR=fs.filter(o=>ok(o.roi)).slice().sort((a,b)=>b.roi-a.roi);
+    if(byR.length>1)ins.push('ಅತ್ಯುತ್ತಮ ROI: <b>'+nm(byR[0])+'</b> '+sg(byR[0].roi)+' · ಕಡಿಮೆ ROI: <b>'+nm(byR[byR.length-1])+'</b> '+sg(byR[byR.length-1].roi)+'.');
+    const byS=fs.filter(o=>ok(o.shVal)).slice().sort((a,b)=>b.shVal-a.shVal);
+    if(byS.length)ins.push('ಅತಿ ಹೆಚ್ಚು ಪಾಲು: <b>'+nm(byS[0])+'</b> ('+pp(byS[0].shVal,1)+' ಮೌಲ್ಯ). Effective funds: <b>'+num(T.eff,1)+'</b>.');
+    const byK=fs.filter(o=>o.risk).slice().sort((a,b)=>b.risk.sd-a.risk.sd);
+    if(byK.length)ins.push('ಹೆಚ್ಚು ಏರಿಳಿತ (std dev): <b>'+nm(byK[0])+'</b> '+pp(byK[0].risk.sd)+'.');
+  }
+  if(A.variance&&A.variance.tot.n){
+    const ad=A.variance.rows.filter(r=>r.v!=null&&r.v<0).length;
+    ins.push(monthLabel(A.variance.ym)+': usual SIP ಗಿಂತ ಕಡಿಮೆ ಹೂಡಿದ funds <b>'+ad+'</b>.');
+  }
+  if(ins.length)h+='<ul class="ins">'+ins.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
+  else h+='<p class="muted">NAV ಸೇರಿಸಿದ ಮೇಲೆ ವಿಶ್ಲೇಷಣೆ ಕಾಣುತ್ತದೆ.</p>';
+  /* ---- A. Trend ---- */
+  {
+    let b=fml('<b>Change</b> = ಈ ತಿಂಗಳು − ಹಿಂದಿನ ತಿಂಗಳು<br><b>Market effect</b> = Value change − ಹೊಸ ಹೂಡಿಕೆ<br><b>Trend index</b> = ಆ ತಿಂಗಳು ÷ ಆಧಾರ ತಿಂಗಳು × 100<br><b>3-M avg</b> = ಕೊನೆಯ 3 ತಿಂಗಳ Value ಸರಾಸರಿ');
+    const M=A.months;
+    if(!M.length)b+='<p class="muted">ತಿಂಗಳ ಲೆಕ್ಕ ತೋರಿಸಲು NAV ಬೇಕು.</p>';
+    else{
+      b+=tbl(['Month','Invested ₹','Value ₹','Gain ₹','Gain %','Δ Value ₹','Δ %','Δ Invested ₹','Market effect ₹','Index (Value)','Index (Invested)','3-M avg ₹'],
+        M.map(m=>[esc(monthLabel(m.ym)),num(m.invested,0),num(m.value,0),sm(m.gain),sg(m.gainPct),sm(m.dV),sg(m.dVPct),m.dInv==null?'—':num(m.dInv,0),sm(m.dMkt),num(m.idxV,1),num(m.idxI,1),m.ma3==null?'—':num(m.ma3,0)]),true);
+      if(M.length>=2){const a=M[M.length-2],z=M[M.length-1];
+        b+=note('ಉದಾಹರಣೆ: '+esc(monthLabel(z.ym))+' Value '+inr(z.value,0)+' − '+esc(monthLabel(a.ym))+' '+inr(a.value,0)+' = '+inr(z.dV,0)+'. ಇದರಲ್ಲಿ ಹೊಸ ಹೂಡಿಕೆ '+inr(z.dInv,0)+', ಮಾರುಕಟ್ಟೆ ಪರಿಣಾಮ '+inr(z.dMkt,0)+'.');
+      }else b+=note('ಹೋಲಿಕೆಗೆ ಕನಿಷ್ಠ 2 ತಿಂಗಳ ಮಾಹಿತಿ ಬೇಕು — ಮುಂದಿನ ತಿಂಗಳುಗಳಲ್ಲಿ ಈ table ತಾನಾಗಿ ಬೆಳೆಯುತ್ತದೆ. ಆಧಾರ ತಿಂಗಳು (Index = 100): '+esc(A.base?monthLabel(A.base):'—')+'.');
+      b+=note('ಪ್ರತಿ ತಿಂಗಳ ಕೊನೆಯ ದಿನಕ್ಕೆ ಮುಂಚಿನ ಕೊನೆಯ NAV ಬಳಸಲಾಗಿದೆ; ಈಗಿನ ತಿಂಗಳಿಗೆ ಇತ್ತೀಚಿನ NAV.');
+    }
+    const nf=A.funds.filter(o=>o.nTrend);
+    b+='<h3 class="sh">Fund NAV trend (Horizontal)</h3>'+fml('<b>% change</b> = (ಈಗಿನ NAV ÷ ಮೊದಲ NAV − 1) × 100');
+    if(!nf.length)b+='<p class="muted">ಕನಿಷ್ಠ 2 NAV ಗಳು ಬೇಕು.</p>';
+    else b+=tbl(['Fund','ಮೊದಲ NAV ದಿನ','ಮೊದಲ NAV','ಈಗಿನ NAV','Change','% change','Index','NAVs'],nf.map(o=>{const t=o.nTrend;return[nm(o),fmtDate(t.d0),num(t.n0,4),num(t.n1,4),sm(t.chg,4),sg(t.pct),num(t.idx,1),t.points];}),true);
+    h+=sub('trend','A. Trend Analysis · ಪ್ರವೃತ್ತಿ',b);
+  }
+  /* ---- B. Ratio ---- */
+  {
+    let b='<h3 class="sh">1) Profitability · ಲಾಭದಾಯಕತೆ</h3>'+fml('<b>ROI %</b> = (Value − Invested) ÷ Invested × 100<br><b>Value ÷ Cost</b> = ಈಗಿನ Value ÷ Invested<br><b>NAV ÷ Avg NAV</b> = ಈಗಿನ NAV ÷ ಸರಾಸರಿ ಖರೀದಿ NAV<br><b>Margin of safety %</b> = (NAV − Avg NAV) ÷ NAV × 100<br><b>XIRR</b> = ವಾರ್ಷಿಕ ಲಾಭ ದರ (≈ = ಸ್ವಯಂ ಲೆಕ್ಕ)');
+    if(!fs.length)b+='<p class="muted">NAV ಬೇಕು.</p>';
+    else{
+      const rows=fs.map(o=>[nm(o),sg(o.roi),xx(o.vc),xx(o.pc,3),sg(o.mos),ok(o.xirr)?(o.xAuto?'≈ ':'')+sPct(o.xirr):'—']);
+      rows.push(['Total',sg(T.roi),xx(T.vc),'—','—','—']);
+      b+=tbl(['Fund','ROI %','Value ÷ Cost','NAV ÷ Avg NAV','Margin of safety','XIRR'],rows);
+      b+=note('ಉದಾಹರಣೆ (ಒಟ್ಟು): ('+inr(T.value,0)+' − '+inr(T.invested,0)+') ÷ '+inr(T.invested,0)+' × 100 = '+pp(T.roi)+'.');
+      b+=note('NAV ÷ Avg NAV 1 ಕ್ಕಿಂತ ಹೆಚ್ಚು = ನೀವು ಖರೀದಿಸಿದ ಸರಾಸರಿ ಬೆಲೆಗಿಂತ ಈಗ ಹೆಚ್ಚು. Margin of safety = NAV ಎಷ್ಟು % ಇಳಿದರೂ ನಷ್ಟ ಆಗದ ಅಂತರ (ಋಣಾತ್ಮಕ = ಈಗ ನಷ್ಟದಲ್ಲಿ).');
+    }
+    b+='<h3 class="sh">2) Liquidity & structure · ತೆಗೆಯುವ ಸಾಮರ್ಥ್ಯ</h3>'+fml('<b>Redeemable ratio</b> = exit period ಮುಗಿದ units ಮೌಲ್ಯ ÷ ಒಟ್ಟು Value × 100<br><b>Long-term ratio</b> = 1 ವರ್ಷ ಮೇಲ್ಪಟ್ಟ units ಮೌಲ್ಯ ÷ ಒಟ್ಟು Value × 100');
+    if(fs.length){
+      const rows=fs.map(o=>[nm(o),num(o.value,0),pp(o.redR,1),pp(o.ltR,1)]);
+      rows.push(['Total',num(T.value,0),pp(T.redR,1),pp(T.ltR,1)]);
+      b+=tbl(['Fund','Value ₹','Redeemable','Long-term'],rows);
+    }
+    b+='<h3 class="sh">3) Risk · ಏರಿಳಿತ</h3>'+fml('<b>Change %</b> = (NAV ÷ ಹಿಂದಿನ NAV − 1) × 100 (7 ದಿನ ಒಳಗಿನ ಅಂತರದ NAV ಗಳಿಗೆ ಮಾತ್ರ)<br><b>Std dev</b> = √[ Σ(ಬದಲಾವಣೆ − ಸರಾಸರಿ)² ÷ (n − 1) ]<br><b>Max drawdown</b> = ಗರಿಷ್ಠ NAV ಯಿಂದ ಅತಿ ಹೆಚ್ಚು ಇಳಿಕೆ %<br><b>Return ÷ Risk</b> = ಸರಾಸರಿ ಬದಲಾವಣೆ ÷ Std dev');
+    const rk=A.funds.filter(o=>o.risk);
+    if(!rk.length)b+='<p class="muted">ಕನಿಷ್ಠ 3 NAV ಗಳು (ಒಂದು ವಾರದ ಒಳಗಿನ ಅಂತರದಲ್ಲಿ) ಬೇಕು. ದಿನವೂ NAV ಹಾಕಿದಂತೆ ಇದು ನಿಖರವಾಗುತ್ತದೆ.</p>';
+    else b+=tbl(['Fund','n','Avg change','Std dev','Positive %','Best','Worst','Max drawdown','Return ÷ Risk'],rk.map(o=>{const r=o.risk;return[nm(o),r.n,sg(r.mean,3),pp(r.sd,3),pp(r.pos,0),sg(r.best,2),sg(r.worst,2),sg(o.nTrend?r.dd:null,2),ok(r.rpr)?num(r.rpr,2):'—'];}),true);
+    h+=sub('ratio','B. Ratio Analysis · ಅನುಪಾತ',b);
+  }
+  /* ---- C. Common-size ---- */
+  {
+    let b=fml('<b>Share %</b> = Fund ಮೊತ್ತ ÷ Portfolio ಒಟ್ಟು × 100<br><b>Drift</b> = Value share − Invested share (pp)<br><b>Effective funds</b> = 1 ÷ Σ(share²)');
+    if(!fs.length)b+='<p class="muted">NAV ಬೇಕು.</p>';
+    else{
+      const rows=fs.map(o=>[nm(o),num(o.invested,0),pp(o.shInv,1),num(o.value,0),pp(o.shVal,1),ok(o.drift)?'<span class="'+cls(o.drift)+'">'+(o.drift>0.05?'+':'')+num(o.drift,1)+'</span>':'—',sm(o.gain),pp(o.shGain,1)]);
+      rows.push(['Total',num(T.invested,0),'100%',num(T.value,0),'100%','—',sm(T.gain),Math.abs(T.gain)>0.005?'100%':'—']);
+      b+=tbl(['Fund','Invested ₹','Share (Inv)','Value ₹','Share (Value)','Drift pp','Gain ₹','Share of Gain'],rows);
+      const top=fs.filter(o=>ok(o.shVal)).slice().sort((a,b)=>b.shVal-a.shVal)[0];
+      b+=note('Effective funds = <b>'+num(T.eff,2)+'</b> (ಎಲ್ಲ '+T.withNav+' funds ಗೆ ಸಮಾನ ಹಣ ಹಾಕಿದ್ದರೆ '+T.withNav+' ಆಗುತ್ತಿತ್ತು). ಅತಿ ದೊಡ್ಡ ಪಾಲು: '+(top?'<b>'+nm(top)+'</b> '+pp(top.shVal,1):'—')+'.');
+      b+=note('Drift ಧನಾತ್ಮಕ = ಆ fund ಹೂಡಿಕೆಗಿಂತ ವೇಗವಾಗಿ ಬೆಳೆದಿದೆ. Share of Gain ಒಟ್ಟು ಲಾಭ ಬಹಳ ಕಡಿಮೆ ಇದ್ದರೆ ದೊಡ್ಡ % ತೋರಿಸಬಹುದು.');
+    }
+    h+=sub('common','C. Common-size · ಪಾಲು ವಿಶ್ಲೇಷಣೆ',b);
+  }
+  /* ---- D. Variance ---- */
+  {
+    let b=fml('<b>Variance</b> = Actual − Standard (usual SIP)<br><b>Var %</b> = Variance ÷ Standard × 100<br><b>F</b> = Favourable (Actual ≥ Standard) · <b>A</b> = Adverse (ಕಡಿಮೆ)<br><b>Consistency</b> = SIP ಹಾಕಿದ ತಿಂಗಳು ÷ ಕಳೆದ ತಿಂಗಳು × 100');
+    const V=A.variance;
+    if(!V||!V.rows.length)b+='<p class="muted">SIP ಸೇರಿಸಿದ ಮೇಲೆ ಕಾಣುತ್ತದೆ.</p>';
+    else{
+      b+='<h3 class="sh">'+esc(monthLabel(V.ym))+' · ಈ ತಿಂಗಳು</h3>';
+      const rows=V.rows.map(r=>[nm(r),r.std==null?'—':num(r.std,0),num(r.act,0),r.v==null?'—':sm(r.v),r.vPct==null?'—':sg(r.vPct,1),r.v==null?'—':'<b class="fa '+(r.v>=0?'f':'a')+'">'+(r.v>=0?'F':'A')+'</b>']);
+      const t=V.tot;rows.push(['Total',t.n?num(t.std,0):'—',num(V.rows.reduce((a,r)=>a+r.act,0),0),t.n?sm(t.v):'—',t.n?sg(t.vPct,1):'—',t.n?'<b class="fa '+(t.v>=0?'f':'a')+'">'+(t.v>=0?'F':'A')+'</b>':'—']);
+      b+=tbl(['Fund','Standard ₹','Actual ₹','Variance ₹','Var %','F / A'],rows);
+      b+=note('Standard = Fund settings / ಕೊನೆಯ SIP ಮೊತ್ತ. ಈ ತಿಂಗಳ SIP ಇನ್ನೂ ಸೇರಿಸದಿದ್ದರೆ Actual 0 ಆಗಿ A ತೋರಿಸುತ್ತದೆ — SIP ಸೇರಿಸಿದ ಮೇಲೆ ಬದಲಾಗುತ್ತದೆ.');
+      b+='<h3 class="sh">ಈವರೆಗೆ (Cumulative)</h3>';
+      b+=tbl(['Fund','ತಿಂಗಳು ಕಳೆದದ್ದು','SIP ಹಾಕಿದ್ದು','Missed','Consistency','Standard ₹','Actual ₹','Variance ₹'],
+        V.rows.map(r=>[nm(r),r.elapsed,r.invested,r.missed,pp(r.consistency,0),r.cumStd==null?'—':num(r.cumStd,0),num(r.cumAct,0),r.cumV==null?'—':sm(r.cumV)]),true);
+      b+=note('ಪ್ರತಿ fund ನ ಮೊದಲ SIP ತಿಂಗಳಿಂದ ಈ ತಿಂಗಳವರೆಗೆ: Standard = usual SIP × ತಿಂಗಳುಗಳು.');
+    }
+    h+=sub('var','D. Variance Analysis · ವ್ಯತ್ಯಾಸ (Plan vs Actual)',b);
+  }
+  /* ---- E. Least squares ---- */
+  {
+    let b=fml('<b>NAV = a + b·x</b> (x = ಮೊದಲ NAV ದಿನದಿಂದ ಕಳೆದ ದಿನಗಳು)<br><b>b</b> = (nΣxy − ΣxΣy) ÷ (nΣx² − (Σx)²)<br><b>a</b> = (Σy − bΣx) ÷ n<br><b>R²</b> = 1 − SSE ÷ SST (1 ಹತ್ತಿರ = ನೇರ ರೇಖೆಗೆ ಹತ್ತಿರ)');
+    const ls=A.funds.filter(o=>o.ls);
+    if(!ls.length)b+='<p class="muted">ಕನಿಷ್ಠ 3 NAV ಗಳು ಬೇಕು.</p>';
+    else{
+      b+=tbl(['Fund','n','Slope b ₹/day','Slope % / day','R²','Fitted NAV (ಈಗ)','Actual NAV','Deviation'],ls.map(o=>{const q=o.ls;return[nm(o),q.n,sm(q.b,4),sg(q.perDayPct,3),ok(q.r2)?num(q.r2,2):'—',num(q.fit,4),num(o.nav,4),sg(q.dev,2)];}),true);
+      b+=note('ಇದು ಹಿಂದಿನ NAV ಗಳ ಗಣಿತ trend ಮಾತ್ರ — ಭವಿಷ್ಯದ ಭವಿಷ್ಯವಾಣಿ ಅಲ್ಲ. Points ಕಡಿಮೆ ಇದ್ದರೆ ವಿಶ್ವಾಸಾರ್ಹತೆ ಕಡಿಮೆ. Deviation ಧನಾತ್ಮಕ = ಈಗಿನ NAV trend ರೇಖೆಗಿಂತ ಮೇಲೆ.');
+    }
+    h+=sub('ls','E. Least-squares Trend · ಕನಿಷ್ಠ ವರ್ಗ',b);
+  }
+  return'<details class="calc" id="dCalc" data-ck="calc"'+(O.calc?' open':'')+'><summary>Calculations · ವಿಶ್ಲೇಷಣೆ</summary>'+h+'</details>';
+}
+function monthlyView(today){
+  if(!S.funds.length)return onboard();
+  const date=UI.mDate||today,ym=date.slice(0,7);
+  if(!find(UI.mFund))UI.mFund=S.funds[0].id;
+  const f=find(UI.mFund),inMonth=f.lots.filter(l=>l.date.slice(0,7)===ym);
+  const hasLot=g=>g.lots.some(l=>l.date.slice(0,7)===ym);
+  const done=S.funds.filter(hasLot).length;
+  const nv=(S.navs[f.id]||{})[date];
+  let h='<p class="muted lead">ತಿಂಗಳಿಗೊಮ್ಮೆ <b>ಹೂಡಿಕೆ ಮಾಡಿದ ಮೊತ್ತ</b> ಮಾತ್ರ ಹಾಕಿ. Units = ಮೊತ್ತ ÷ ಆ ದಿನದ NAV.</p>';
+  if(UI.savedM)h+='<div class="notice">'+UI.savedM+'</div>';
+  h+='<div class="pchips"><span class="chip'+(done<S.funds.length?' st':'')+'">'+MON[+ym.slice(5)-1]+' '+ym.slice(0,4)+' ಸೇರಿಸಿದ್ದು '+done+'/'+S.funds.length+'</span></div>';
+  h+='<div class="dfrow"><div><label class="f" for="mDate">SIP date</label><input type="date" id="mDate" value="'+date+'" max="'+today+'"></div><div><label class="f" for="mFund">Fund · ಆಯ್ಕೆ</label><select id="mFund">'+fundOptions(f.id,hasLot)+'</select></div></div>';
+  if(inMonth.length)h+='<div class="notice warn">⚠ ಈ ತಿಂಗಳು ಈಗಾಗಲೇ ಸೇರಿಸಲಾಗಿದೆ: '+inMonth.map(l=>fmtDate(l.date)+' · '+inr(l.amount,0)).join(', ')+'</div>';
+  h+='<div class="grid2"><div><label class="f" for="mAmt">Invested amount ₹</label><input class="go" id="mAmt" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="5000" value="'+(inMonth.length?'':(f.sipAmount||''))+'"></div>';
+  h+='<div><label class="f" for="mNav">NAV on that date</label><input class="go" id="mNav" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="45.1234" value="'+(nv!=null?nv:'')+'"></div></div>';
+  h+='<div class="pv" id="mPv"></div><button class="btn block" data-act="saveMonthly">ಉಳಿಸಿ · Save</button>';
+  h+=calcHTML(today);
+  const recent=f.lots.slice().sort((a,b)=>a.date<b.date?1:-1).slice(0,6);
+  h+='<div class="sec"><h2>ಇತ್ತೀಚಿನ SIPs · '+esc(f.name)+'</h2></div>';
+  if(!recent.length)h+='<p class="muted">ಇನ್ನೂ ಇಲ್ಲ. ಹಿಂದಿನ SIP ಗಳನ್ನು fund ವಿವರ ಪುಟದಲ್ಲಿ paste ಮಾಡಬಹುದು.</p>';
+  recent.forEach(l=>{h+='<button class="lotrow" data-act="editLot" data-fid="'+f.id+'" data-id="'+l.id+'"><div class="r1"><b>'+fmtDate(l.date)+'</b><b>'+inr(l.amount)+'</b></div><div class="r2"><span>NAV '+num(l.nav,4)+'</span><span>'+num(l.units,3)+' units</span></div></button>';});
+  return h;
+}
+function updateMonthly(){
+  if(!$('#mAmt'))return;
+  const a=C.num($('#mAmt').value),n=C.num($('#mNav').value);
+  $('#mPv').innerHTML=(a>0&&n>0)?'Units = '+num(C.round3(a/n),3)+' <span class="muted">(ಮೊತ್ತ ÷ NAV)</span>':'';
+}
+function fundView(id,today){
+  const f=find(id),s=C.fundStats(f,S.navs[f.id]||{},today),x=xInfo(f);
+  let h='<button class="chip" style="border:0;cursor:pointer;margin:2px 0 6px" data-act="back">← Portfolio</button>';
+  h+='<div class="sec"><h2>'+(s.nav!=null?(s.navDate===today?'ಇಂದಿನ ವಿವರ':'ಕೊನೆಯ ದಿನದ ವಿವರ')+' · '+fmtDate(s.navDate):'ದಿನದ ವಿವರ')+'</h2></div>'+resultsHTML(f,s,x);
+  let L='<div style="margin:10px 0 4px"><button class="chip" style="border:0;cursor:pointer" data-act="pasteLots" data-fid="'+f.id+'">ಹಿಂದಿನ SIPs paste</button></div>';
+  if(!s.lots.length)L+='<p class="muted">ಇನ್ನೂ ಇಲ್ಲ.</p>';
+  s.lots.slice().reverse().forEach(l=>{
+    L+='<button class="lotrow" data-act="editLot" data-fid="'+f.id+'" data-id="'+l.id+'"><div class="r1"><b>'+fmtDate(l.date)+'</b><b>'+inr(l.amount)+'</b></div><div class="r2"><span>NAV '+num(l.nav,4)+' · '+num(l.units,3)+' units</span><span>'+l.held+' ದಿನ</span></div><div class="chips" style="margin-top:4px"><span class="chip'+(l.isLT?'':' st')+'">'+(l.isLT?'Long term':'Short term')+'</span>'+(l.isRed?'<span class="chip">Redeemable</span>':'<span class="chip lock">Exit load</span>')+'</div></button>';
+  });
+  h+='<details id="dTrend" style="margin-top:14px"'+(UI.trendOpen===false?'':' open')+'><summary>Returns graph · ಲಾಭ / ನಷ್ಟ</summary>'+returnsGraphs(f)+'</details>';
+  h+='<details id="dLots" style="margin-top:14px"'+(UI.lotsOpen?' open':'')+'><summary>SIP entries · '+s.lots.length+'</summary>'+L+'</details>';
+  h+='<div class="row-btns" style="margin-top:18px"><button class="btn ghost" data-act="fundSettings" data-fid="'+f.id+'">Fund settings</button></div>';
+  return h;
+}
+const monthLabel=k=>MON[+k.slice(5,7)-1]+' '+k.slice(0,4);
+const amt=(v,rs)=>{if(!ok(v)||Math.abs(v)<0.005)return'—';const t=Math.abs(v%1)>0.004?num(v,2):num(v,0);return(rs?'₹':'')+t;};
+function investHTML(L,today){
+  const ym=today.slice(0,7),M=L.months.find(m=>m.ym===ym)||L.months[L.months.length-1];
+  let h='<div class="sec"><h2>Invest Amount · ಹೂಡಿಕೆ ಮೊತ್ತ</h2>'+(M?'<span class="muted" style="font-size:12px">'+esc(monthLabel(M.ym))+'</span>':'')+'</div>';
+  if(!M)return h+'<p class="muted">ಇನ್ನೂ SIP ಸೇರಿಸಿಲ್ಲ.</p>';
+  let t='<table class="xl ia"><thead><tr><th>Fund</th><th>Old Balance</th><th>Current month Investment</th><th>Total Amount</th></tr></thead><tbody>';
+  S.funds.forEach(f=>{const q=M.per[f.id];t+='<tr><td>'+esc(f.name)+'</td><td>'+amt(q.old,1)+'</td><td>'+amt(q.inv,1)+'</td><td class="tt">'+amt(q.total,1)+'</td></tr>';});
+  t+='<tr><td>Grand Total</td><td>'+amt(M.grand.old,1)+'</td><td>'+amt(M.grand.inv,1)+'</td><td>'+amt(M.grand.total,1)+'</td></tr></tbody></table>';
+  h+='<div class="xlw auto" role="region" aria-label="Invest Amount">'+t+'</div>';
+  h+='<p class="muted xlnote">Old Balance + ಈ ತಿಂಗಳ ಹೂಡಿಕೆ = Total Amount. ಹೊಸ ತಿಂಗಳು ಶುರುವಾದಾಗ ಈ Total ತಾನಾಗಿ Old Balance ಆಗುತ್ತದೆ. ಎಲ್ಲವೂ Monthly SIP entries ನಿಂದ ತಾನಾಗಿ ಲೆಕ್ಕ ಆಗುತ್ತದೆ.</p>';
+  return h;
+}
+function monthlyHTML(L){
+  let h='<div class="sec"><h2>Monthly · ತಿಂಗಳ ಪಟ್ಟಿ</h2><span class="muted" style="font-size:12px">ಮೊತ್ತ ₹ ನಲ್ಲಿ</span></div>';
+  if(!L.months.length)return h+'<p class="muted">ಇನ್ನೂ SIP ಸೇರಿಸಿಲ್ಲ.</p>';
+  const F=S.funds;
+  let t='<table class="xl mt"><thead><tr><th rowspan="2">Month</th>';
+  F.forEach(f=>{t+='<th colspan="3" class="gh g1">'+esc(f.name)+'</th>';});
+  t+='<th colspan="3" class="gh g1">Grand Total</th></tr><tr>';
+  for(let i=0;i<=F.length;i++)t+='<th class="g1">Old Balance</th><th>Monthly Invest Amount</th><th>Total</th>';
+  t+='</tr></thead><tbody>';
+  L.months.forEach(m=>{
+    t+='<tr><td>'+esc(monthLabel(m.ym))+'</td>';
+    F.forEach(f=>{const q=m.per[f.id];t+='<td class="g1">'+amt(q.old)+'</td><td>'+amt(q.inv)+'</td><td class="tt">'+amt(q.total)+'</td>';});
+    t+='<td class="g1">'+amt(m.grand.old)+'</td><td>'+amt(m.grand.inv)+'</td><td class="tt">'+amt(m.grand.total)+'</td></tr>';
+  });
+  t+='<tr><td>Total</td>';
+  F.forEach(f=>{t+='<td class="g1"></td><td>'+amt(L.sums[f.id])+'</td><td></td>';});
+  t+='<td class="g1"></td><td>'+amt(L.grandTotal)+'</td><td></td></tr></tbody></table>';
+  h+='<div class="xlw auto" tabindex="0" role="region" aria-label="Monthly table">'+t+'</div>';
+  h+='<p class="muted xlnote">ಬದಿಗೆ scroll ಮಾಡಿ ಎಲ್ಲ funds ನೋಡಿ · Old Balance = ಹಿಂದಿನ ತಿಂಗಳ Total · Total = Old Balance + ಆ ತಿಂಗಳ ಹೂಡಿಕೆ · ಎಲ್ಲವೂ SIP entries ನಿಂದ ತಾನಾಗಿ ಲೆಕ್ಕ ಆಗುತ್ತದೆ.</p>';
+  return h;
+}
+function moreView(today){
+  const L=C.ledger(S.funds,today);
+  let h=investHTML(L,today)+monthlyHTML(L);
+  h+='<div class="sec"><h2>Backup (Google Drive)</h2></div><p class="muted" style="margin:0 0 8px;font-size:13px">ಎಲ್ಲ ಡೇಟಾ ಒಂದು file ಆಗುತ್ತದೆ. ಬರುವ Share ಪರದೆಯಲ್ಲಿ <b>Drive</b> ಆರಿಸಿ ಉಳಿಸಿ. ಬೇಕಾದಾಗ ಆ file ಆರಿಸಿ restore ಮಾಡಿ.<span id="lastBk">'+lastBackupLine()+'</span></p>';
+  h+='<div class="row-btns"><button class="btn soft" data-act="driveBackup">Backup → Drive</button><button class="btn ghost" data-act="driveRestore">File ನಿಂದ Restore</button></div>';
+  h+='<div class="sec"><h2>Export · Excel / PDF</h2></div><div class="row-btns"><button class="btn soft" data-act="exportXlsx">Excel (.xlsx)</button><button class="btn soft" data-act="exportPdf">PDF</button></div>';
+  h+=helpHTML();
+  h+='<div class="sec"><h2>Danger zone</h2></div><button class="btn danger block" data-act="resetAll">ಎಲ್ಲ ಡೇಟಾ ಅಳಿಸಿ</button>';
+  return h;
+}
+
+function helpHTML(){
+  const D=(t,items)=>'<details><summary>'+t+'</summary><ul>'+items.map(x=>'<li>'+x+'</li>').join('')+'</ul></details>';
+  let h='<div class="sec"><h2>Help · ಸಹಾಯ</h2></div><p class="muted" style="margin:0 0 8px;font-size:13px">ಪ್ರತಿ ಸಂಖ್ಯೆ ಹೇಗೆ ಲೆಕ್ಕ ಆಗುತ್ತದೆ ಮತ್ತು ಏನನ್ನು ಸೂಚಿಸುತ್ತದೆ ಎಂದು ಇಲ್ಲಿದೆ. ಒಂದೊಂದನ್ನು ಒತ್ತಿ ತೆರೆಯಿರಿ.</p>';
+  h+=D('Portfolio (ಮೊದಲ ಪುಟ)',[
+    '<b>Current value</b> = ಎಲ್ಲ funds ನ (Units × ಕೊನೆಯ NAV) ಮೊತ್ತ. ನಿಮ್ಮ ಹೂಡಿಕೆ ಈಗ ಎಷ್ಟು ಬೆಲೆ ಬಾಳುತ್ತದೆ.',
+    '<b>Invested</b> = ನೀವು Monthly SIP ನಲ್ಲಿ ಸೇರಿಸಿದ ಎಲ್ಲ SIP ಗಳ ಒಟ್ಟು ಮೊತ್ತ.',
+    '<b>Total returns</b> = Current value − Invested. ಕೆಳಗಿನ % = Total returns ÷ Invested × 100. ಹಸಿರು = ಲಾಭ, ಕೆಂಪು = ನಷ್ಟ.',
+    '<b>1-day returns</b> = ಕೊನೆಯ NAV ಮತ್ತು ಅದರ ಹಿಂದಿನ NAV ನಡುವಿನ ವ್ಯತ್ಯಾಸ × ನಿಮ್ಮ units. ಹಿಂದಿನ NAV ದಿನಾಂಕ ತಾಜಾ ಇರುವ (7 ದಿನದೊಳಗಿನ) ಸಂದರ್ಭದಲ್ಲಿ ಮಾತ್ರ ತೋರಿಸುತ್ತದೆ.',
+    '<b>Redeemable value</b> = ಈಗ ಮಾರಬಹುದಾದ units × NAV (exit load ಅವಧಿ ಮುಗಿದ units).',
+    '<b>ಇಂದು NAV ಹಾಕಿದ್ದು 8/8</b> = ಇಂದಿನ ದಿನಾಂಕಕ್ಕೆ NAV ಹಾಕಿರುವ funds ಸಂಖ್ಯೆ. ಕೆಂಪು/ಕಿತ್ತಳೆ ಇದ್ದರೆ ಕೆಲವು funds ಗೆ ಇಂದಿನ NAV ಬಾಕಿ ಇದೆ.',
+    '<b>Since first SIP</b> = ನಿಮ್ಮ ಮೊದಲ SIP ದಿನದಿಂದ ಇಲ್ಲಿಯವರೆಗೆ ಎಷ್ಟು ವರ್ಷ-ತಿಂಗಳು-ದಿನ ಆಯ್ತು.',
+    'ಯಾವುದೇ fund ಒತ್ತಿದರೆ ಆ fund ನ ಇಂದಿನ ವಿವರ, Returns graph ಮತ್ತು SIP entries ಬರುತ್ತವೆ.']);
+  h+=D('Daily NAV ಟ್ಯಾಬ್',[
+    'Fund ಆರಿಸಿ, <b>Current NAV</b> ಹಾಕಿ ಉಳಿಸಿ. <b>XIRR</b> ಖಾಲಿ ಬಿಟ್ಟರೆ app ತಾನೇ ಲೆಕ್ಕ ಹಾಕುತ್ತದೆ.',
+    'ನೀವು ಬಳಸುವ ರೀತಿ: ಇಂದಿನ ದಿನಾಂಕದ ಕೆಳಗೆ ಕೊನೆಯದಾಗಿ ಪ್ರಕಟವಾದ (ಹಿಂದಿನ ಕೆಲಸದ ದಿನದ) AMFI NAV ಹಾಕುವುದು.',
+    'ಕೆಳಗಿನ 4 ಬಟನ್: <b>Add</b> = ಹೊಸ fund ಸೇರಿಸಿ · <b>Save</b> = ಈ fund ನ ಈ ದಿನದ NAV/XIRR ಉಳಿಸಿ · <b>Modify</b> = fund ಹೆಸರು, SIP ಮೊತ್ತ, exit load ತಿದ್ದಿ (ಅಲ್ಲೇ fund ಅಳಿಸುವ ಆಯ್ಕೆಯೂ ಇದೆ) · <b>Delete</b> = ಆ ದಿನದ NAV/XIRR entry ಅಳಿಸಿ.',
+    'ಕೆಳಗಿನ Excel-ತರಹದ ಟೇಬಲ್ ನಲ್ಲಿ ದಿನಾಂಕ ಒತ್ತಿದರೆ ಆ ದಿನದ NAV/XIRR ತಿದ್ದಬಹುದು.',
+    'ಹಿಂದಿನ NAV ಗಿಂತ 15% ಕ್ಕಿಂತ ಹೆಚ್ಚು ಬದಲಾವಣೆ ಇದ್ದರೆ "ಸರಿಯಾಗಿ ಹಾಕಿದ್ದೀರಾ?" ಎಂದು ಎಚ್ಚರಿಸುತ್ತದೆ.']);
+  h+=D('ದಿನಾಂಕ-ವಾರು ಟೇಬಲ್ (ಒಂದೊಂದು column)',[
+    '<b>Date</b> — NAV ಯ ದಿನಾಂಕ. ಪ್ರತಿ ಸಾಲು ಒಂದು ದಿನದ ಸ್ಥಿತಿ.',
+    '<b>Invested</b> — ಆ ದಿನದವರೆಗೆ ಹೂಡಿದ ಒಟ್ಟು ಮೊತ್ತ.',
+    '<b>Current</b> — ಆ ದಿನದ ಮೌಲ್ಯ = Units × ಆ ದಿನದ NAV.',
+    '<b>Total Returns</b> = Current − Invested; ಪಕ್ಕದ <b>% age</b> = Total Returns ÷ Invested × 100.',
+    '<b>1 day Returns</b> — ಹಿಂದಿನ NAV ಗೆ ಹೋಲಿಸಿದ ಆ ದಿನದ ಲಾಭ/ನಷ್ಟ; ಪಕ್ಕದ <b>% age</b> ಅದರ ಶೇಕಡಾ.',
+    '<b>Long Term (&gt;1Y)</b> — 1 ವರ್ಷಕ್ಕಿಂತ ಹೆಚ್ಚು ಹಿಡಿದ units ನ ಮೌಲ್ಯ. <b>Short term (&lt;1Y)</b> — ಉಳಿದ units ನ ಮೌಲ್ಯ.',
+    '<b>Current NAV</b> — ಆ ದಿನದ NAV. <b>AVG NAV</b> = ಒಟ್ಟು Invested ÷ ಒಟ್ಟು Units (ನೀವು ಸರಾಸರಿ ಎಷ್ಟು ಬೆಲೆಗೆ ಕೊಂಡಿದ್ದೀರಿ).',
+    '<b>Redeemable Unit</b> — ಆ ದಿನ ಮಾರಬಹುದಾದ units. <b>Per Unit</b> = NAV − AVG NAV (ಒಂದು unit ಮೇಲಿನ ಲಾಭ/ನಷ್ಟ).',
+    '<b>XIRR</b> — ವಾರ್ಷಿಕ ಆದಾಯ ದರ (ಕೆಳಗೆ ನೋಡಿ). <b>Days / Months / Years</b> — ಮೊದಲ SIP ಯಿಂದ ಆ ದಿನದವರೆಗೆ ಕಳೆದ ಪೂರ್ಣ ದಿನ / ತಿಂಗಳು / ವರ್ಷ (1 ವರ್ಷ ಆಗುವವರೆಗೆ Years = 0).']);
+  h+=D('Returns graph · ಬಣ್ಣಗಳ ಅರ್ಥ',[
+    '<b>Total returns</b> ರೇಖೆ: ಹಸಿರು = ಲಾಭ (0 ಕ್ಕಿಂತ ಮೇಲೆ), ಕೆಂಪು = ನಷ್ಟ (0 ಕ್ಕಿಂತ ಕೆಳಗೆ). ಚುಕ್ಕೆ ರೇಖೆ = 0.',
+    '<b>1-day returns</b> ಕಂಬಗಳು: ನೀಲಿ = ಆ ದಿನ ಏರಿಕೆ (+), ಕೆಂಪು = ಇಳಿಕೆ (−).',
+    'ಗ್ರಾಫ್ ಮೇಲೆ ಬೆರಳಿಡಿ ಅಥವಾ ಎಳೆಯಿರಿ — ಆ ದಿನದ ಸಂಖ್ಯೆ ಮೇಲೆ ತೋರಿಸುತ್ತದೆ. ಕೊನೆಯ 60 NAV ದಿನಗಳನ್ನು ತೋರಿಸುತ್ತದೆ.']);
+  h+=D('Units ಮತ್ತು Average NAV',[
+    'ಪ್ರತಿ SIP: Units = ಹೂಡಿದ ಮೊತ್ತ ÷ ಆ ದಿನದ NAV (ನಿಮ್ಮ statement ನಲ್ಲಿ units ಬೇರೆ ಇದ್ದರೆ SIP ತಿದ್ದಿ ನಿಜವಾದ units ಹಾಕಿ).',
+    'Average NAV = ಒಟ್ಟು Invested ÷ ಒಟ್ಟು Units. Current value = ಒಟ್ಟು Units × Current NAV.']);
+  h+=D('Long term / Short term / Redeemable',[
+    'ಪ್ರತಿ SIP ಯ units ಅನ್ನು ಬೇರೆ ಬೇರೆಯಾಗಿ ನೋಡುತ್ತದೆ: 1 ವರ್ಷಕ್ಕಿಂತ ಹೆಚ್ಚು ಆಗಿದ್ದರೆ Long term, ಇಲ್ಲದಿದ್ದರೆ Short term.',
+    'Redeemable = ಈಗ ಮಾರಬಹುದಾದ units. Exit load ಇರುವ fund ಗೆ Fund settings ನಲ್ಲಿ ದಿನಗಳನ್ನು ಹಾಕಿದರೆ (ಉದಾ. 365) ಆ ಅವಧಿ ಮುಗಿದ SIP units ಮಾತ್ರ ಎಣಿಸುತ್ತದೆ. 0 = exit load ಇಲ್ಲ.']);
+  h+=D('Calculations · ವಿಶ್ಲೇಷಣೆ (Monthly SIP ಟ್ಯಾಬ್)',[
+    'Monthly SIP ನ <b>Save</b> ಬಟನ್ ಕೆಳಗೆ ಇದೆ. ಇದು ನಿಮ್ಮ SIP ಮತ್ತು NAV ಮಾಹಿತಿಯಿಂದ Management Accounting ರೀತಿಯ ವಿಶ್ಲೇಷಣೆಗಳನ್ನು ತಾನಾಗಿ ಲೆಕ್ಕ ಹಾಕುತ್ತದೆ. ಪ್ರತಿ ವಿಭಾಗದಲ್ಲಿ ಸೂತ್ರ (formula), ಉದಾಹರಣೆ ಮತ್ತು table ಇದೆ.',
+    '<b>A. Trend Analysis</b> — ತಿಂಗಳಿಂದ ತಿಂಗಳಿಗೆ ಬದಲಾವಣೆ (Horizontal). Value ಬದಲಾವಣೆಯನ್ನು <i>ಹೊಸ ಹೂಡಿಕೆ</i> ಮತ್ತು <i>ಮಾರುಕಟ್ಟೆ ಪರಿಣಾಮ</i> ಎಂದು ಬೇರ್ಪಡಿಸುತ್ತದೆ. Trend index (ಆಧಾರ ತಿಂಗಳು = 100), 3 ತಿಂಗಳ moving average, ಮತ್ತು ಪ್ರತಿ fund ನ NAV ಬದಲಾವಣೆ.',
+    '<b>B. Ratio Analysis</b> — ROI %, Value ÷ Cost, NAV ÷ Avg NAV, Margin of safety, XIRR (ಲಾಭದಾಯಕತೆ); Redeemable ಮತ್ತು Long-term ratio (ತೆಗೆಯುವ ಸಾಮರ್ಥ್ಯ); Std dev, Positive %, Max drawdown, Return ÷ Risk (ಏರಿಳಿತ). Risk ಗೆ ಕನಿಷ್ಠ 3 NAV ಬೇಕು.',
+    '<b>C. Common-size (Vertical)</b> — ಪ್ರತಿ fund ಒಟ್ಟು portfolio ಯ ಎಷ್ಟು % ಇದೆ (ಹೂಡಿಕೆ, ಮೌಲ್ಯ, ಲಾಭ). Drift = Value share − Invested share. Effective funds = ಹಣ ಎಷ್ಟು ಸಮವಾಗಿ ಹಂಚಿದೆ.',
+    '<b>D. Variance Analysis</b> — Standard (Fund settings ನ usual SIP ಮೊತ್ತ) vs Actual (ಈ ತಿಂಗಳು ಹೂಡಿದ್ದು). Actual ≥ Standard = F (Favourable), ಕಡಿಮೆ = A (Adverse). ಜೊತೆಗೆ ಈವರೆಗೆ ಎಷ್ಟು ತಿಂಗಳು ತಪ್ಪಿದೆ ಮತ್ತು Consistency %.',
+    '<b>E. Least-squares Trend</b> — NAV = a + b·x ರೇಖೆ. b = ದಿನಕ್ಕೆ NAV ಎಷ್ಟು ಏರುತ್ತಿದೆ, R² = ರೇಖೆಗೆ ಎಷ್ಟು ಹೊಂದುತ್ತದೆ. ಇದು ಹಿಂದಿನ ಮಾಹಿತಿಯ ಗಣಿತ trend ಮಾತ್ರ, ಭವಿಷ್ಯವಾಣಿ ಅಲ್ಲ.',
+    'ಮಾಹಿತಿ ಬೆಳೆದಂತೆ (ಹೆಚ್ಚು ತಿಂಗಳು, ಹೆಚ್ಚು NAV) ಈ ವಿಶ್ಲೇಷಣೆ ಹೆಚ್ಚು ಅರ್ಥಪೂರ್ಣವಾಗುತ್ತದೆ. NAV ಇಲ್ಲದ fund ಗಳನ್ನು ಲೆಕ್ಕದಿಂದ ಹೊರಗಿಡುತ್ತದೆ.']);
+  h+=D('ಫೋನ್‌ನಲ್ಲಿ ಇಟ್ಟುಕೊಳ್ಳುವುದು',[
+    'ಇದು ಈ ಫೋನ್‌ನಲ್ಲಿ install ಆದ ಸ್ವತಂತ್ರ app. ಡೇಟಾ ಈ ಫೋನ್‌ನಲ್ಲೇ ಉಳಿಯುತ್ತದೆ; ಬೇರೆ ಯಾರಿಗೂ ಕಾಣುವುದಿಲ್ಲ. internet ಇಲ್ಲದಿದ್ದರೂ ತೆರೆಯುತ್ತದೆ.',
+    '<b>ಸುರಕ್ಷತೆಗೆ:</b> ಫೋನ್ ಬದಲಾಯಿಸಿದರೆ ಅಥವಾ app/browser data ಅಳಿಸಿದರೆ ಡೇಟಾ ಹೋಗುತ್ತದೆ. ಆದ್ದರಿಂದ ಆಗಾಗ More → Backup → Drive ಒತ್ತಿ Google Drive ಗೆ ಕಳಿಸಿಡಿ.']);
+  h+=D('XIRR',[
+    'XIRR = ನಿಮ್ಮ ಪ್ರತಿ SIP ಯ ದಿನಾಂಕ ಮತ್ತು ಮೊತ್ತ ಹಾಗೂ ಈಗಿನ ಮೌಲ್ಯವನ್ನು ಪರಿಗಣಿಸಿದ ವಾರ್ಷಿಕ ಆದಾಯ ದರ (%). SIP ಗಳಲ್ಲಿ ಹಣ ಬೇರೆ ಬೇರೆ ದಿನ ಹೋಗುವುದರಿಂದ ಇದೇ ಸರಿಯಾದ ಅಳತೆ.',
+    'ನೀವು XIRR ಹಾಕಿದ್ದರೆ ಅದನ್ನೇ ತೋರಿಸುತ್ತದೆ. ಹಾಕದಿದ್ದರೆ app ಲೆಕ್ಕ ಹಾಕುತ್ತದೆ ಮತ್ತು ಅದರ ಮುಂದೆ <b>≈</b> ಗುರುತು ಇರುತ್ತದೆ.',
+    'ಮೊದಲ SIP ಗೆ 28 ದಿನ ಆಗುವವರೆಗೆ ತೋರಿಸುವುದಿಲ್ಲ (ತುಂಬಾ ಚಿಕ್ಕ ಅವಧಿಯ XIRR ದಾರಿ ತಪ್ಪಿಸುತ್ತದೆ).',
+    'Dhan/Groww ತೋರಿಸುವ XIRR ಗಿಂತ ಸ್ವಲ್ಪ ಬೇರೆ ಬರಬಹುದು — ಅವು ನಿಜವಾದ allotment ದಿನಾಂಕ ಬಳಸುತ್ತವೆ.']);
+  h+=D('Invest Amount ಮತ್ತು Monthly',[
+    '<b>Invest Amount</b> — ಪ್ರತಿ fund ಗೆ ಈ ತಿಂಗಳ ಸ್ಥಿತಿ: <b>Old Balance</b> (ಹಿಂದಿನ ಎಲ್ಲ ತಿಂಗಳ ಒಟ್ಟು) + <b>Current month Investment</b> (ಈ ತಿಂಗಳ SIP) = <b>Total Amount</b>.',
+    'ಹೊಸ ತಿಂಗಳು ಶುರುವಾದಾಗ ಹಿಂದಿನ ತಿಂಗಳ Total ತಾನಾಗಿ ಈಗ Old Balance ಆಗುತ್ತದೆ, ಈ ತಿಂಗಳ ಹೂಡಿಕೆ ಹೊಸದಾಗಿ ಶೂನ್ಯದಿಂದ ಶುರು. ನೀವು ಏನನ್ನೂ ಹಾಕಬೇಕಿಲ್ಲ.',
+    '<b>Monthly</b> — ಪ್ರತಿ ತಿಂಗಳ ಸಾಲು: Nov 2026, Dec 2026, Jan 2027… ಹೀಗೆ ಮುಂದುವರಿಯುತ್ತದೆ. ಪ್ರತಿ fund ಗೆ Old Balance, Monthly Invest Amount, Total; ಕೊನೆಯಲ್ಲಿ Grand Total.',
+    'ಇವೆಲ್ಲವೂ ನೀವು Monthly SIP ಟ್ಯಾಬ್ ನಲ್ಲಿ ಸೇರಿಸಿದ SIP entries ನಿಂದಲೇ ತಾನಾಗಿ ಲೆಕ್ಕ ಆಗುತ್ತವೆ.']);
+  h+=D('Backup / Restore (Google Drive)',[
+    '<b>Backup → Drive</b> — ನಿಮ್ಮ ಎಲ್ಲ funds, SIPs, NAV, XIRR ಒಂದು file ಆಗುತ್ತದೆ. ಬರುವ Share ಪರದೆಯಲ್ಲಿ <b>Drive</b> ಆರಿಸಿ ಉಳಿಸಿ. ಪ್ರತಿ ಬಾರಿ ಹೊಸ file; ಹಳೆಯದು ಅಳಿಯುವುದಿಲ್ಲ. ಹೆಸರು: "SIP Tracker Backup ದಿನಾಂಕ ಸಮಯ".',
+    '<b>File ನಿಂದ Restore</b> — "file ಆರಿಸಿ" ಒತ್ತಿ, ಬರುವ ಪಟ್ಟಿಯಲ್ಲಿ Drive ತೆರೆದು backup file ಆರಿಸಿ. ಈಗಿರುವ ಡೇಟಾ ಅದರಿಂದ ಬದಲಾಗುತ್ತದೆ (ಮೊದಲು ಖಚಿತಪಡಿಸಲು ಕೇಳುತ್ತದೆ).',
+    'ಇದಕ್ಕೆ Google Cloud Console ಅಥವಾ Client ID ಬೇಕಿಲ್ಲ; ಫೋನ್‌ನ Share ಮತ್ತು file ಆರಿಸುವ ಸೌಲಭ್ಯವನ್ನೇ ಬಳಸುತ್ತದೆ.']);
+  h+=D('Export · Excel / PDF',[
+    '<b>Excel (.xlsx)</b> — Summary, Invest Amount, Monthly, ಪ್ರತಿ fund ನ ದಿನಾಂಕ-ವಾರು ಟೇಬಲ್, ಮತ್ತು SIPs ಎಲ್ಲವೂ ಬೇರೆ ಬೇರೆ sheet ಗಳಲ್ಲಿ. Excel, Google Sheets ಎರಡರಲ್ಲೂ ತೆರೆಯುತ್ತದೆ.',
+    '<b>PDF</b> — ಓದಲು ಅನುಕೂಲವಾದ report: Portfolio summary, Invest Amount, Monthly (ಒಟ್ಟು), ಮತ್ತು SIP entries. (PDF ನಲ್ಲಿ ₹ ಬದಲು Rs. ಮತ್ತು ಇಂಗ್ಲಿಷ್ ಅಕ್ಷರಗಳು ಮಾತ್ರ.)',
+    'ತಯಾರಾದ ಮೇಲೆ <b>Download</b> (ಫೋನ್ ಗೆ) ಅಥವಾ <b>Google Drive ಗೆ</b> ಉಳಿಸಬಹುದು.']);
+  return h;
+}
+
+/* ---------- render ---------- */
+function updateBanner(){
+  const b=$('#banner');
+  if(Demo.on)b.innerHTML='<span>Demo ಡೇಟಾ — ಏನೂ ಉಳಿಯುವುದಿಲ್ಲ.</span><button data-act="exitDemo">Demo ಮುಚ್ಚಿ</button>';
+  else if(Store.mode==='local'&&loaded)b.innerHTML='<span>ಡೇಟಾ ಈ ಫೋನ್/browser ನಲ್ಲಿ ಮಾತ್ರ ಇದೆ. More → Backup → Drive ಒತ್ತಿ ಆಗಾಗ backup ತೆಗೆದಿಡಿ.</span>';
+  else b.innerHTML='';
+}
+function render(force){
+  if(!force){const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('#view')&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return;}
+  const today=C.todayStr(),v=$('#view');
+  $('#asof').textContent=fmtDate(today);
+  $$('.tab').forEach(t=>{if(t.dataset.tab===UI.tab&&!UI.fund)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current');});
+  let title='SIP tracker',html;
+  if(!loaded){html=splash();}
+  else if(UI.fund&&find(UI.fund)){html=fundView(UI.fund,today);title=find(UI.fund).name;}
+  else{
+    UI.fund=null;
+    if(UI.tab==='daily'){html=dailyView(today);title='ಇಂದಿನ NAV · XIRR';}
+    else if(UI.tab==='monthly'){html=monthlyView(today);title='ತಿಂಗಳ SIP ಹೂಡಿಕೆ';}
+    else if(UI.tab==='more'){html=moreView(today);title='More · ಇನ್ನಷ್ಟು';}
+    else{UI.tab='home';html=homeView(today);title='Portfolio';}
+  }
+  const w0=$('.xlw'),keep=w0?{fid:w0.dataset.fid,t:w0.scrollTop,l:w0.scrollLeft,b:w0.scrollTop+w0.clientHeight>=w0.scrollHeight-4}:null;
+  $('#ttl').textContent=title;v.innerHTML=html;updateBanner();
+  const w1=$('.xlw');
+  if(w1){if(keep&&keep.fid===w1.dataset.fid){w1.scrollLeft=keep.l;w1.scrollTop=keep.b?w1.scrollHeight:keep.t;}else{w1.scrollTop=w1.scrollHeight;}}
+  if(loaded&&!UI.fund){if(UI.tab==='daily')updateDaily();if(UI.tab==='monthly')updateMonthly();}
+}
+
+/* ---------- sheets ---------- */
+function lotSheet(fid,lotId){
+  const f=find(fid),lot=lotId?f.lots.find(l=>l.id===lotId):null,today=C.todayStr();
+  const s=openSheet('<h3>'+(lot?'SIP ತಿದ್ದಿ · Edit SIP':'SIP ಸೇರಿಸಿ · Add SIP')+'</h3><p class="muted" style="margin:0">'+esc(f.name)+'</p>'+
+    '<label class="f" for="lDate">Date</label><input id="lDate" type="date" max="'+today+'" value="'+(lot?lot.date:today)+'">'+
+    '<label class="f" for="lAmt">Invested amount ₹</label><input id="lAmt" inputmode="decimal" placeholder="5000" value="'+(lot?lot.amount:(f.sipAmount||''))+'">'+
+    '<label class="f" for="lNav">NAV on that date</label><input id="lNav" inputmode="decimal" placeholder="45.1234" value="'+(lot?lot.nav:'')+'">'+
+    '<label class="f" for="lUnits">Units (optional — statement ಪ್ರಕಾರ)</label><input id="lUnits" inputmode="decimal" placeholder="auto" value="'+(lot&&lot.manual?lot.units:'')+'">'+
+    '<div class="pv" id="lPv"></div><div class="acts"><button class="btn ghost" id="lNo">ರದ್ದು</button><button class="btn" id="lOk">ಉಳಿಸಿ</button></div>'+
+    (lot?'<button class="btn danger block" id="lDel" style="margin-top:10px">ಅಳಿಸಿ · Delete</button>':''));
+  let touched=!!lot;
+  const pv=()=>{const a=C.num($('#lAmt',s).value),n=C.num($('#lNav',s).value),u=C.num($('#lUnits',s).value);
+    $('#lPv',s).textContent=(u>0)?'Units = '+num(u,3)+' (ನೀವು ಹಾಕಿದ್ದು)':((a>0&&n>0)?'Units = '+num(C.round3(a/n),3)+' (ಮೊತ್ತ ÷ NAV)':'');};
+  $('#lDate',s).onchange=()=>{if(!touched){const v=(S.navs[fid]||{})[$('#lDate',s).value];$('#lNav',s).value=v!=null?v:'';pv();}};
+  $('#lNav',s).addEventListener('input',()=>{touched=true;});
+  s.addEventListener('input',pv);pv();
+  if(!lot&&(S.navs[fid]||{})[today]!=null){$('#lNav',s).value=S.navs[fid][today];pv();}
+  $('#lNo',s).onclick=closeSheet;
+  if(lot)$('#lDel',s).onclick=()=>{closeSheet();confirmSheet('SIP ಅಳಿಸಬೇಕೇ?',fmtDate(lot.date)+' · '+inr(lot.amount),'ಅಳಿಸಿ',()=>{f.lots=f.lots.filter(l=>l.id!==lot.id);persist(()=>Store.saveFund(f));render(true);toast('ಅಳಿಸಲಾಯಿತು');});};
+  $('#lOk',s).onclick=()=>{
+    const date=$('#lDate',s).value,amt=C.num($('#lAmt',s).value);let nav=C.num($('#lNav',s).value);const uRaw=$('#lUnits',s).value.trim();let units=uRaw?C.num(uRaw):NaN;
+    if(!C.parseDate(date)||date>today)return toast('ದಿನಾಂಕ ಸರಿಯಾಗಿ ಹಾಕಿ');
+    if(!(amt>0))return toast('Invested amount ಹಾಕಿ');
+    if(uRaw&&!(units>0))return toast('Units ಸರಿಯಾಗಿ ಹಾಕಿ');
+    if(!(nav>0)){if(units>0)nav=amt/units;else return toast('NAV ಹಾಕಿ');}
+    const manual=units>0;if(!manual)units=C.round3(amt/nav);
+    const rec={id:lot?lot.id:newId('l'),date:date,amount:amt,nav:nav,units:units};if(manual)rec.manual=true;
+    if(lot)f.lots=f.lots.map(l=>l.id===lot.id?rec:l);else{f.lots.push(rec);f.sipAmount=amt;}
+    persist(()=>Store.saveFund(f));closeSheet();render(true);toast('✓ ಉಳಿಸಲಾಯಿತು');
+  };
+}
+function navEditSheet(fid,date){
+  const f=find(fid),v=(S.navs[fid]||{})[date],x=(S.xirr[fid]||{})[date];
+  const s=openSheet('<h3>NAV / XIRR ತಿದ್ದಿ</h3><p class="muted" style="margin:0">'+esc(f.name)+' · '+fmtDate(date)+'</p>'+
+    '<div class="grid2"><div><label class="f" for="eNav">Current NAV</label><input id="eNav" inputmode="decimal" value="'+(v!=null?v:'')+'"></div><div><label class="f" for="eX">XIRR %</label><input id="eX" inputmode="decimal" value="'+(x!=null?x:'')+'"></div></div>'+
+    '<div class="acts"><button class="btn ghost" id="eNo">ರದ್ದು</button><button class="btn" id="eOk">ಉಳಿಸಿ</button></div><button class="btn danger block" id="eDel" style="margin-top:10px">ಈ ದಿನದ entry ಅಳಿಸಿ</button>');
+  $('#eNo',s).onclick=closeSheet;
+  $('#eOk',s).onclick=()=>{
+    const nv=C.num($('#eNav',s).value),xr=$('#eX',s).value.trim(),xv=xr===''?null:C.num(xr);
+    if(!(nv>0))return toast('NAV ಸರಿಯಾಗಿ ಹಾಕಿ');
+    if(xv!=null&&(!isFinite(xv)||xv<-100||xv>10000))return toast('XIRR ಸರಿಯಾಗಿ ಹಾಕಿ');
+    if(xv==null&&S.xirr[fid]&&S.xirr[fid][date]!=null)delete S.xirr[fid][date];
+    setNavLocal(fid,date,nv,xv);persist(()=>Store.rewriteYear(fid,date));closeSheet();render(true);toast('✓ ಉಳಿಸಲಾಯಿತು');
+  };
+  $('#eDel',s).onclick=()=>{closeSheet();confirmSheet('ಅಳಿಸಬೇಕೇ?',fmtDate(date)+' ರ NAV ಮತ್ತು XIRR','ಅಳಿಸಿ',()=>{delete S.navs[fid][date];if(S.xirr[fid])delete S.xirr[fid][date];persist(()=>Store.rewriteYear(fid,date));render(true);toast('ಅಳಿಸಲಾಯಿತು');});};
+}
+function fundSettingsSheet(fid){
+  const f=find(fid);
+  const s=openSheet('<h3>Fund settings</h3>'+
+    '<label class="f" for="sName">Fund name</label><input id="sName" value="'+esc(f.name)+'">'+
+    '<label class="f" for="sSip">Usual monthly SIP amount ₹ (Monthly tab ನಲ್ಲಿ ತಾನಾಗಿ ಬರುತ್ತದೆ)</label><input id="sSip" inputmode="decimal" value="'+(f.sipAmount||'')+'">'+
+    '<label class="f" for="sExit">Exit load ಅವಧಿ (ದಿನ) — 0 = ಇಲ್ಲ</label><input id="sExit" inputmode="numeric" value="'+(f.exitDays==null?0:f.exitDays)+'">'+
+    '<div class="acts"><button class="btn ghost" id="sNo">ರದ್ದು</button><button class="btn" id="sOk">ಉಳಿಸಿ</button></div><button class="btn danger block" id="sDel" style="margin-top:10px">ಈ fund ಅಳಿಸಿ</button>');
+  $('#sNo',s).onclick=closeSheet;
+  $('#sOk',s).onclick=()=>{
+    const name=$('#sName',s).value.trim(),sip=$('#sSip',s).value.trim(),ex=C.num($('#sExit',s).value);
+    if(!name)return toast('ಹೆಸರು ಹಾಕಿ');
+    if(!(ex>=0))return toast('Exit load ದಿನ ಸರಿಯಾಗಿ ಹಾಕಿ');
+    f.name=name;f.sipAmount=sip===''?null:C.num(sip);f.exitDays=Math.round(ex);
+    persist(()=>Store.saveFund(f));closeSheet();render(true);toast('✓ ಉಳಿಸಲಾಯಿತು');
+  };
+  $('#sDel',s).onclick=()=>{closeSheet();confirmSheet('"'+f.name+'" ಅಳಿಸಬೇಕೇ?','ಈ fund ನ ಎಲ್ಲ SIP, NAV ಮತ್ತು XIRR ಅಳಿಯುತ್ತವೆ.','ಅಳಿಸಿ',()=>{
+    const ns=S.navs[f.id]||{},xs=S.xirr[f.id]||{};const navsSnap={[f.id]:ns},xSnap={[f.id]:xs};
+    S.funds=S.funds.filter(g=>g.id!==f.id);delete S.navs[f.id];delete S.xirr[f.id];UI.fund=null;
+    persist(()=>Store.delFund(f,navsSnap,xSnap));render(true);toast('ಅಳಿಸಲಾಯಿತು');});};
+}
+function addFundsSheet(){
+  const s=openSheet('<h3>Funds ಸೇರಿಸಿ</h3><p class="muted" style="margin:0 0 6px">ಒಂದೊಂದು ಸಾಲಿಗೆ ಒಂದು fund ಹೆಸರು.</p><textarea id="aNames" placeholder="Fund 1&#10;Fund 2&#10;Fund 3"></textarea><div class="acts"><button class="btn ghost" id="aNo">ರದ್ದು</button><button class="btn" id="aOk">ಸೇರಿಸಿ</button></div>');
+  $('#aNo',s).onclick=closeSheet;
+  $('#aOk',s).onclick=()=>{
+    const names=$('#aNames',s).value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    if(!names.length)return toast('ಹೆಸರು ಹಾಕಿ');
+    const have=new Set(S.funds.map(f=>f.name.toLowerCase()));let n=0,firstNew=null;const t0=Date.now();
+    names.forEach((nm,i)=>{if(have.has(nm.toLowerCase()))return;have.add(nm.toLowerCase());const f={id:newId('f'),name:nm,exitDays:0,sipAmount:null,created:t0+i,lots:[]};S.funds.push(f);if(!firstNew)firstNew=f;persist(()=>Store.saveFund(f));n++;});
+    closeSheet();if(UI.tab==='daily'&&firstNew)UI.dFund=firstNew.id;else UI.tab='home';render(true);toast(n+' funds ಸೇರಿಸಲಾಯಿತು');
+  };
+}
+function parseLots(text,fid){
+  const rows=[],errs=[],nm=S.navs[fid]||{};
+  text.split(/\r?\n/).forEach((line,i)=>{
+    const t=line.trim();if(!t||/^date/i.test(t))return;
+    const sep=t.indexOf('\t')>=0?'\t':(t.indexOf(';')>=0?';':',');
+    const p=t.split(sep).map(x=>x.trim());
+    const date=C.parseDate(p[0]),amt=C.num(p[1]);let nav=(p[2]!==undefined&&p[2]!=='')?C.num(p[2]):(nm[date]!=null?nm[date]:NaN);
+    if(!date)return errs.push('ಸಾಲು '+(i+1)+': ದಿನಾಂಕ ಅರ್ಥ ಆಗಲಿಲ್ಲ');
+    if(date>C.todayStr())return errs.push('ಸಾಲು '+(i+1)+': ಭವಿಷ್ಯದ ದಿನಾಂಕ');
+    if(!(amt>0))return errs.push('ಸಾಲು '+(i+1)+': ಮೊತ್ತ ಸರಿಯಿಲ್ಲ');
+    if(!(nav>0))return errs.push('ಸಾಲು '+(i+1)+': NAV ಬೇಕು');
+    rows.push({id:newId('l'),date:date,amount:amt,nav:nav,units:C.round3(amt/nav)});
+  });
+  return{rows,errs};
+}
+function pasteLotsSheet(fid){
+  const f=find(fid);
+  const s=openSheet('<h3>ಹಿಂದಿನ SIPs paste ಮಾಡಿ</h3><p class="muted" style="margin:0 0 6px">'+esc(f.name)+'<br>ಒಂದು ಸಾಲಿಗೆ ಒಂದು SIP: <b>date, amount, NAV</b><br>ಉದಾ: 05-01-2025, 5000, 42.1234 (ಮೊತ್ತದಲ್ಲಿ comma ಬೇಡ). Excel ನಿಂದ copy ಮಾಡಿದರೂ ಸರಿ.</p><textarea id="pText"></textarea><div class="pv" id="pPv"></div><div class="acts"><button class="btn ghost" id="pNo">ರದ್ದು</button><button class="btn" id="pOk">ಸೇರಿಸಿ</button></div>');
+  $('#pNo',s).onclick=closeSheet;
+  $('#pText',s).addEventListener('input',()=>{const r=parseLots($('#pText',s).value,fid);$('#pPv',s).innerHTML=(r.rows.length?'<span class="pos">'+r.rows.length+' SIP ಸರಿ</span>':'')+(r.errs.length?' <span class="neg">'+esc(r.errs.slice(0,3).join(' · '))+(r.errs.length>3?' …':'')+'</span>':'');});
+  $('#pOk',s).onclick=()=>{
+    const r=parseLots($('#pText',s).value,fid);
+    if(r.errs.length)return toast('ತಪ್ಪುಗಳನ್ನು ಸರಿಪಡಿಸಿ: '+r.errs[0]);
+    if(!r.rows.length)return toast('ಯಾವ SIP ಯೂ ಇಲ್ಲ');
+    r.rows.forEach(x=>f.lots.push(x));persist(()=>Store.saveFund(f));closeSheet();render(true);toast(r.rows.length+' SIPs ಸೇರಿಸಲಾಯಿತು');
+  };
+}
+async function exportSheet(title,filename,text){
+  let dl=null;try{if(window.claude&&claude.use)dl=await claude.use('downloads');}catch(e){}
+  const s=openSheet('<h3>'+esc(title)+'</h3><textarea id="xText" readonly style="min-height:160px;font-size:12px"></textarea><div class="acts"><button class="btn ghost" id="xCopy">Copy</button>'+(dl?'<button class="btn" id="xDl">Download</button>':'')+'<button class="btn ghost" id="xNo">ಮುಚ್ಚಿ</button></div>');
+  const ta=$('#xText',s);ta.value=text;
+  $('#xNo',s).onclick=closeSheet;
+  $('#xCopy',s).onclick=async()=>{try{await navigator.clipboard.writeText(text);toast('Copy ಆಯ್ತು');}catch(e){ta.focus();ta.select();toast('ಆಯ್ಕೆ ಆಗಿದೆ — ಈಗ Copy ಒತ್ತಿ');}};
+  if(dl)$('#xDl',s).onclick=async()=>{try{await dl.save({filename:filename,data:text});}catch(e){if(!e||e.code!=='declined')toast('Download ಆಗಲಿಲ್ಲ — Copy ಬಳಸಿ');}};
+}
+function importSheet(){
+  const s=openSheet('<h3>Restore / Import</h3><p class="muted" style="margin:0 0 6px">Backup (JSON) ಇಲ್ಲಿ paste ಮಾಡಿ ಅಥವಾ file ಆರಿಸಿ. ಈಗಿರುವ ಡೇಟಾ ಬದಲಾಗುತ್ತದೆ.</p><input type="file" id="iFile" accept=".json,application/json"><label class="f" for="iText">JSON</label><textarea id="iText"></textarea><div class="acts"><button class="btn ghost" id="iNo">ರದ್ದು</button><button class="btn" id="iOk">Restore</button></div>');
+  $('#iNo',s).onclick=closeSheet;
+  $('#iFile',s).onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('#iText',s).value=String(r.result||'');};r.readAsText(f);};
+  $('#iOk',s).onclick=()=>{
+    let d;try{d=normalize(JSON.parse($('#iText',s).value));}catch(e){return toast('JSON ಸರಿಯಿಲ್ಲ');}
+    closeSheet();restoreConfirm(d);
+  };
+}
+function normalize(o){
+  if(!o||!Array.isArray(o.funds))throw new Error('bad');
+  const funds=o.funds.map((f,i)=>{
+    if(!f||!f.name)throw new Error('bad');
+    const lots=(Array.isArray(f.lots)?f.lots:[]).map(l=>{
+      const date=C.parseDate(l.date),amount=C.num(l.amount),nav=C.num(l.nav);let units=C.num(l.units);
+      if(!date||!(amount>0))throw new Error('bad');
+      if(!(units>0)){if(!(nav>0))throw new Error('bad');units=C.round3(amount/nav);}
+      const r={id:String(l.id||newId('l')),date,amount,nav:nav>0?nav:amount/units,units};if(l.manual)r.manual=true;return r;
+    });
+    return{id:String(f.id||newId('f')).replace(/[^A-Za-z0-9_-]/g,''),name:String(f.name),exitDays:f.exitDays==null?0:+f.exitDays,sipAmount:f.sipAmount==null?null:+f.sipAmount,created:f.created||(Date.now()+i),lots};
+  });
+  const navs={},xirr={};
+  for(const fid in(o.navs||{})){const m={};for(const d in o.navs[fid]){const v=C.num(o.navs[fid][d]);if(C.parseDate(d)&&v>0)m[d]=v;}navs[fid]=m;}
+  for(const fid in(o.xirr||{})){const m={};for(const d in o.xirr[fid]){const v=C.num(o.xirr[fid][d]);if(C.parseDate(d)&&isFinite(v))m[d]=v;}xirr[fid]=m;}
+  return{funds,navs,xirr};
+}
+
+/* ---------- Google Drive backup / restore ---------- */
+const DRIVE='Google Drive',BK_PREFIX='SIP Tracker Backup';
+async function mcpNs(){try{if(window.claude&&claude.use)return await claude.use('mcp');}catch(e){}return null;}
+async function dlNs(){try{if(window.claude&&claude.use)return await claude.use('downloads');}catch(e){}return null;}
+function mcpMsg(e,write){
+  const c=e&&e.code;let m;
+  if(c==='server_not_connected')m='Google Drive connect ಆಗಿಲ್ಲ. claude.ai → Settings → Connectors ನಲ್ಲಿ Google Drive connect ಮಾಡಿ.';
+  else if(c==='needs_reauth')m='Google Drive ಮತ್ತೆ sign in ಆಗಬೇಕು. claude.ai → Settings → Connectors ನಲ್ಲಿ reconnect ಮಾಡಿ.';
+  else if(c==='selection_required')m='ನಿಮ್ಮ ಬಳಿ ಒಂದಕ್ಕಿಂತ ಹೆಚ್ಚು Google Drive connector ಇದೆ — ಒಂದನ್ನು ಆರಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
+  else if(c==='approval_required'||c==='consent_required'||c==='not_in_manifest')m='Google Drive ಬಳಸಲು ಅನುಮತಿ ಸಿಕ್ಕಿಲ್ಲ. ಮತ್ತೆ ಒತ್ತಿ, ಬರುವ ಪ್ರಶ್ನೆಗೆ Allow ಆಯ್ಕೆ ಮಾಡಿ.';
+  else if(c==='blocked_by_policy')m='ಈ Google Drive ಕೆಲಸ ನಿಮ್ಮ ಖಾತೆಯಲ್ಲಿ ಲಭ್ಯವಿಲ್ಲ.';
+  else if(c==='response_too_large')m='ಫೈಲ್ ತುಂಬಾ ದೊಡ್ಡದಿದೆ.';
+  else if(c==='server_unavailable'||c==='upstream_error'||c==='rate_limited')m='Google Drive ಈಗ ಉತ್ತರಿಸುತ್ತಿಲ್ಲ. ಸ್ವಲ್ಪ ಹೊತ್ತಿನ ನಂತರ ಮತ್ತೆ ಒತ್ತಿ.'+(write?' (file ಬಂದಿರಬಹುದು — ಮತ್ತೆ ಒತ್ತುವ ಮೊದಲು Drive ನೋಡಿ.)':'');
+  else if(c==='tool_error')m='Google Drive ಕೆಲಸ ವಿಫಲ: '+String((e&&e.message)||'').slice(0,140);
+  else if(c==='held_export'||c==='capability_disabled'||c==='not_granted'||c==='capability_removed')m='ಈ view ನಲ್ಲಿ Google Drive ಬಳಸಲು ಆಗುವುದಿಲ್ಲ. claude.ai ನಲ್ಲಿ ಈ app ತೆರೆಯಿರಿ.';
+  else m='Google Drive ಕೆಲಸ ಆಗಲಿಲ್ಲ'+(c?' ('+c+')':'')+'.';
+  return m;
+}
+/* pull whatever strings / objects a connector answered with (payload shape differs per tool) */
+function walkRes(res,fn){
+  const seen=new Set();
+  (function w(x,d){
+    if(x==null||d>7)return;
+    if(typeof x==='string'){fn(x,'s');return;}
+    if(typeof x!=='object'||seen.has(x))return;seen.add(x);
+    if(fn(x,'o')===true)return;
+    for(const k in x)w(x[k],d+1);
+  })(res,0);
+}
+function b64Text(s){
+  const bin=atob(s.replace(/\s/g,'').replace(/-/g,'+').replace(/_/g,'/'));
+  return new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)));
+}
+function backupCands(s){
+  const a=[s,s.replace(/\\([\[\]_*#`~<>()!|{}.+\-])/g,'$1')];
+  if(s.length>=24&&/^[A-Za-z0-9+/_\-\s]+={0,2}\s*$/.test(s)){try{a.push(b64Text(s));}catch(e){}}
+  return a;
+}
+function findBackup(res){
+  let found=null;
+  walkRes(res,(x,t)=>{
+    if(found)return true;
+    if(t==='o'){if(Array.isArray(x.funds)&&(x.app==='sip-tracker'||x.navs||x.xirr)){found=x;return true;}return;}
+    if(x.length<20)return;
+    for(const c of backupCands(x)){try{const o=JSON.parse(c);if(o&&Array.isArray(o.funds)){found=o;return;}}catch(e){}}
+  });
+  return found;
+}
+function findFiles(res){
+  const out=[],ids=new Set();
+  walkRes(res,(x,t)=>{
+    if(t!=='o')return;
+    if(typeof x.id==='string'&&typeof x.title==='string'&&!ids.has(x.id)){ids.add(x.id);out.push(x);}
+    else if(typeof x.id==='string'&&typeof x.name==='string'&&!ids.has(x.id)){ids.add(x.id);out.push({id:x.id,title:x.name,modifiedTime:x.modifiedTime,viewUrl:x.viewUrl});}
+  });
+  if(!out.length)walkRes(res,(x,t)=>{
+    if(t!=='s'||x.length<2||x[0]!=='{'&&x[0]!=='[')return;
+    try{const o=JSON.parse(x);walkRes(o,(y,u)=>{if(u==='o'&&typeof y.id==='string'&&typeof y.title==='string'&&!ids.has(y.id)){ids.add(y.id);out.push(y);}});}catch(e){}
+  });
+  return out;
+}
+const bkWhen=iso=>{const t=new Date(iso);return isNaN(t)?'':t.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true});};
+function lastBackupLine(){
+  try{const v=localStorage.getItem('sip_last_drive_backup');if(v){const w=bkWhen(v);if(w)return' ಕೊನೆಯ backup: <b>'+esc(w)+'</b> (ಈ phone ನಿಂದ).';}}catch(e){}
+  return'';
+}
+function b64Bytes(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s);}
+async function driveCreate(mcp,name,mime,bytesOrText,isText){
+  const input={title:name,contentMimeType:mime,disableConversionToGoogleType:true};
+  const n=isText?U8(bytesOrText).length:bytesOrText.length;
+  if(n<=700000){if(isText)input.textContent=bytesOrText;else input.base64Content=b64Bytes(bytesOrText);}
+  else{
+    let fa=false;try{fa=!!(await mcp.listTools()).fileArgs;}catch(e){}
+    if(!fa){const e=new Error('too big');e.code='response_too_large';e.message='File ತುಂಬಾ ದೊಡ್ಡದಿದೆ (ಈ view ನಲ್ಲಿ upload ಆಗುವುದಿಲ್ಲ)';throw e;}
+    input.base64Content={$file:{data:new Blob([bytesOrText],{type:mime}),name:name,type:mime}};
+  }
+  return mcp.callTool(DRIVE,'create_file',input);
+}
+function stampIST(){
+  const d=C.todayStr(),t=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hour12:false}).replace(':','');
+  return d+' '+t;
+}
+async function shareBackup(){
+  if(Demo.on)return toast('Demo ಡೇಟಾ backup ಆಗುವುದಿಲ್ಲ');
+  if(!S.funds.length)return toast('Backup ಮಾಡಲು ಡೇಟಾ ಇಲ್ಲ');
+  const name=BK_PREFIX+' '+stampIST()+'.json';
+  const body=JSON.stringify({app:'sip-tracker',v:2,savedAt:new Date().toISOString(),funds:S.funds,navs:S.navs,xirr:S.xirr});
+  const f=new File([body],name,{type:'application/json'});
+  const stamp=()=>{try{localStorage.setItem('sip_last_drive_backup',new Date().toISOString());}catch(e){}const el=$('#lastBk');if(el)el.innerHTML=lastBackupLine();};
+  const asFile=async()=>{const dl=await dlNs();try{await dl.save({filename:name,data:body});stamp();toast('Backup file ಉಳಿಸಲಾಯಿತು (Downloads)');}catch(e){exportSheet('Backup (JSON)',name,body);}};
+  if(navigator.canShare&&navigator.canShare({files:[f]})){
+    try{await navigator.share({files:[f],title:name});stamp();toast('Backup ಕಳಿಸಲಾಯಿತು ✓');}
+    catch(e){if(e&&e.name==='AbortError')return;await asFile();}
+  }else await asFile();
+}
+async function driveBackup(){
+  if(window.STANDALONE)return shareBackup();
+  if(Demo.on)return toast('Demo ಡೇಟಾ backup ಆಗುವುದಿಲ್ಲ');
+  if(!S.funds.length)return toast('Backup ಮಾಡಲು ಡೇಟಾ ಇಲ್ಲ');
+  const s=openSheet('<h3>Google Drive ಗೆ Backup</h3><p id="dMsg" class="muted">Drive ಗೆ ಉಳಿಸುತ್ತಿದ್ದೇನೆ…</p><div class="acts" id="dActs"><button class="btn ghost" id="dNo">ಮುಚ್ಚಿ</button></div>');
+  $('#dNo',s).onclick=closeSheet;
+  const msg=t=>{const el=$('#dMsg',s);if(el)el.innerHTML=t;};
+  const fallback=()=>{const a=$('#dActs',s);if(!a||$('#dFile',s))return;const b=document.createElement('button');b.className='btn soft';b.id='dFile';b.textContent='File ಆಗಿ ಉಳಿಸಿ';b.onclick=()=>{closeSheet();exportSheet('Backup (JSON)','sip-backup-'+C.todayStr()+'.json',JSON.stringify({app:'sip-tracker',v:2,funds:S.funds,navs:S.navs,xirr:S.xirr}));};a.insertBefore(b,a.firstChild);};
+  const mcp=await mcpNs();
+  if(!mcp){msg('ಈ view ನಲ್ಲಿ Google Drive ಬಳಸಲು ಆಗುವುದಿಲ್ಲ — claude.ai ನಲ್ಲಿ ಈ app ತೆರೆಯಿರಿ.');fallback();return;}
+  const name=BK_PREFIX+' '+stampIST()+'.json';
+  const body=JSON.stringify({app:'sip-tracker',v:2,savedAt:new Date().toISOString(),funds:S.funds,navs:S.navs,xirr:S.xirr});
+  try{
+    const r=await driveCreate(mcp,name,'application/json',body,true);
+    let link='';walkRes(r,(x,t)=>{if(t==='o'&&typeof x.viewUrl==='string'&&/^https:\/\//.test(x.viewUrl)&&!link){link=x.viewUrl;return true;}});
+    try{localStorage.setItem('sip_last_drive_backup',new Date().toISOString());}catch(e){}
+    msg('<b class="pos">Backup ಆಯ್ತು ✓</b><br>'+esc(name)+'<br><span class="muted">Google Drive → My Drive ನಲ್ಲಿ ಇದೆ · '+S.funds.length+' funds, '+S.funds.reduce((a,f)=>a+f.lots.length,0)+' SIPs</span>'+(link?'<br><a href="'+esc(link)+'" target="_blank" rel="noopener">Drive ನಲ್ಲಿ ತೆರೆಯಿರಿ</a>':''));
+    const el=$('#lastBk');if(el)el.innerHTML=lastBackupLine();
+  }catch(e){console.error(e);msg('<span class="neg">'+esc(mcpMsg(e,true))+'</span>');if(e&&(e.code==='server_not_connected'||e.code==='capability_disabled'||e.code==='not_granted'||e.code==='held_export'))fallback();}
+}
+function restoreConfirm(d,from){
+  confirmSheet('ಡೇಟಾ ಬದಲಿಸಬೇಕೇ?',d.funds.length+' funds ಇರುವ backup'+(from?' ('+from+')':'')+' restore ಆಗುತ್ತದೆ. ಈಗಿರುವ ಡೇಟಾ ಅಳಿಯುತ್ತದೆ.','Restore',()=>{
+    const prev=S;S=d;UI.fund=null;render(true);
+    persist(async()=>{if(Store.mode==='local'||Demo.on){Store.saveLocal();return;}S=prev;try{await Store.replaceAll(d);}finally{S=d;}});toast('Restore ಆಯ್ತು');});
+}
+async function driveRestore(){
+  if(window.STANDALONE)return importSheet();
+  if(Demo.on)return toast('Demo ನಲ್ಲಿ Restore ಆಗುವುದಿಲ್ಲ');
+  const s=openSheet('<h3>Google Drive ನಿಂದ Restore</h3><div id="rBody"><p class="muted">Drive ನಲ್ಲಿ backups ಹುಡುಕುತ್ತಿದ್ದೇನೆ…</p></div><div class="acts"><button class="btn ghost" id="rPaste">JSON paste ಮಾಡಿ</button><button class="btn ghost" id="rNo">ಮುಚ್ಚಿ</button></div>');
+  $('#rNo',s).onclick=closeSheet;$('#rPaste',s).onclick=()=>{closeSheet();importSheet();};
+  const body=h=>{const el=$('#rBody',s);if(el)el.innerHTML=h;return el;};
+  const mcp=await mcpNs();
+  if(!mcp)return body('<p class="neg">ಈ view ನಲ್ಲಿ Google Drive ಬಳಸಲು ಆಗುವುದಿಲ್ಲ — claude.ai ನಲ್ಲಿ ಈ app ತೆರೆಯಿರಿ.</p>');
+  let files=[];
+  try{
+    const r=await mcp.callTool(DRIVE,'search_files',{query:"title contains '"+BK_PREFIX+"' and trashed = false",orderBy:'modifiedTime desc',pageSize:15,excludeContentSnippets:true});
+    files=findFiles(r).filter(f=>String(f.title).indexOf(BK_PREFIX)===0&&!/test/i.test(f.title));
+    files.sort((a,b)=>String(b.modifiedTime||'')<String(a.modifiedTime||'')?-1:1);
+  }catch(e){console.error(e);return body('<p class="neg">'+esc(mcpMsg(e))+'</p>');}
+  if(!files.length)return body('<p class="muted">Drive ನಲ್ಲಿ SIP Tracker backup ಸಿಗಲಿಲ್ಲ. ಮೊದಲು <b>Google Drive ಗೆ Backup</b> ಮಾಡಿ.</p>');
+  files=files.slice(0,10);
+  let h='<p class="muted" style="margin:0 0 6px">ಯಾವ backup restore ಮಾಡಬೇಕು? ಈಗಿರುವ ಡೇಟಾ ಬದಲಾಗುತ್ತದೆ.</p>';
+  files.forEach((f,i)=>{h+='<button class="drow" data-i="'+i+'"><span>'+esc(String(f.title).replace(BK_PREFIX+' ','').replace(/\.json$/i,''))+(i===0?' · <b>ಇತ್ತೀಚಿನದು</b>':'')+'</span><small>'+esc(bkWhen(f.modifiedTime))+'</small></button>';});
+  const el=body(h);
+  el.querySelectorAll('.drow').forEach(b=>b.onclick=async()=>{
+    const f=files[+b.dataset.i];body('<p class="muted">ಓದುತ್ತಿದ್ದೇನೆ…</p>');
+    let o=null,err=null;
+    try{o=findBackup(await mcp.callTool(DRIVE,'download_file_content',{fileId:f.id}));}catch(e){err=e;}
+    if(!o){try{o=findBackup(await mcp.callTool(DRIVE,'read_file_content',{fileId:f.id}));if(o)err=null;}catch(e){err=err||e;}}
+    if(!o)return body('<p class="neg">'+(err?esc(mcpMsg(err)):'ಈ file ನಲ್ಲಿ SIP Tracker backup ಸಿಗಲಿಲ್ಲ.')+'</p>');
+    let d;try{d=normalize(o);}catch(e){return body('<p class="neg">Backup file ಸರಿಯಿಲ್ಲ (ಹಾಳಾಗಿದೆ).</p>');}
+    closeSheet();restoreConfirm(d,bkWhen(f.modifiedTime));
+  });
+}
+
+/* ---------- Excel (.xlsx) and PDF export (no libraries) ---------- */
+const U8=s=>new TextEncoder().encode(s);
+const MIME_XLSX='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC_T[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0;}
+async function deflateRaw(u8){
+  if(typeof CompressionStream==='undefined')return null;
+  try{const cs=new CompressionStream('deflate-raw'),w=cs.writable.getWriter();w.write(u8);w.close();return new Uint8Array(await new Response(cs.readable).arrayBuffer());}catch(e){return null;}
+}
+async function zipStore(files){
+  const w16=v=>[v&255,(v>>8)&255],w32=v=>[v&255,(v>>8)&255,(v>>16)&255,(v>>24)&255];
+  const parts=[],cen=[];let off=0;
+  for(const f of files){
+    const nm=U8(f.name),crc=crc32(f.data),n=f.data.length;
+    let body=f.data,mth=0;
+    if(n>200){const z=await deflateRaw(f.data);if(z&&z.length<n){body=z;mth=8;}}
+    const cs=body.length;
+    parts.push(Uint8Array.from([0x50,0x4b,3,4,20,0,0,8,mth,0,0,0,0,0x21,...w32(crc),...w32(cs),...w32(n),...w16(nm.length),0,0]),nm,body);
+    cen.push(Uint8Array.from([0x50,0x4b,1,2,20,0,20,0,0,8,mth,0,0,0,0,0x21,...w32(crc),...w32(cs),...w32(n),...w16(nm.length),0,0,0,0,0,0,0,0,0,0,0,0,...w32(off)]),nm);
+    off+=30+nm.length+cs;
+  }
+  let cdSize=0;cen.forEach(p=>{cdSize+=p.length;});
+  const end=Uint8Array.from([0x50,0x4b,5,6,0,0,0,0,...w16(files.length),...w16(files.length),...w32(cdSize),...w32(off),0,0]);
+  const all=parts.concat(cen,[end]);let tot=0;all.forEach(p=>{tot+=p.length;});
+  const out=new Uint8Array(tot);let o=0;all.forEach(p=>{out.set(p,o);o+=p.length;});return out;
+}
+const xe=s=>String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function colL(i){let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26);}return s;}
+const xSerial=d=>{const a=d.split('-');return Math.round(Date.UTC(+a[0],+a[1]-1,+a[2])/86400000)+25569;};
+/* cell styles: 0 normal, 1 header, 2 money, 3 0.0000, 4 date, 5 signed money, 6 bold, 7 total money, 8 integer, 9 0.000, 10 total label, 11 0.00, 12 title */
+function sheetXml(sh){
+  const rows=sh.rows;let maxC=0;
+  let x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
+  rows.forEach(r=>{if(r.length>maxC)maxC=r.length;});
+  x+='<dimension ref="A1:'+colL(Math.max(0,maxC-1))+Math.max(1,rows.length)+'"/>';
+  x+='<sheetViews><sheetView workbookViewId="0"'+(sh.tab?' tabSelected="1"':'')+'>';
+  if(sh.freeze){const fc=sh.freeze[0],fr=sh.freeze[1];x+='<pane'+(fc?' xSplit="'+fc+'"':'')+(fr?' ySplit="'+fr+'"':'')+' topLeftCell="'+colL(fc)+(fr+1)+'" activePane="'+(fc&&fr?'bottomRight':fr?'bottomLeft':'topRight')+'" state="frozen"/>';}
+  x+='</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>';
+  if(sh.cols)x+='<cols>'+sh.cols.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols>';
+  x+='<sheetData>';
+  rows.forEach((r,ri)=>{
+    const hh=sh.tall&&sh.tall.indexOf(ri)>=0;
+    x+='<row r="'+(ri+1)+'"'+(hh?' ht="34" customHeight="1"':'')+'>';
+    r.forEach((c,ci)=>{
+      if(c==null||c==='')return;
+      let v=c,s=0;if(typeof c==='object'){v=c.v;s=c.s||0;}
+      const ref=colL(ci)+(ri+1);
+      if(typeof v==='number'){x+=isFinite(v)?'<c r="'+ref+'" s="'+s+'"><v>'+v+'</v></c>':'<c r="'+ref+'" s="'+s+'"/>';}
+      else if(v==null)x+='<c r="'+ref+'" s="'+s+'"/>';
+      else x+='<c r="'+ref+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+xe(v)+'</t></is></c>';
+    });
+    x+='</row>';
+  });
+  x+='</sheetData>';
+  if(sh.merges&&sh.merges.length)x+='<mergeCells count="'+sh.merges.length+'">'+sh.merges.map(m=>'<mergeCell ref="'+m+'"/>').join('')+'</mergeCells>';
+  return x+'</worksheet>';
+}
+const XL_STYLES='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
+'<numFmts count="4"><numFmt numFmtId="164" formatCode="dd\\-mmm\\-yyyy"/><numFmt numFmtId="165" formatCode="#,##0.00;[Red]\\-#,##0.00"/><numFmt numFmtId="166" formatCode="0.0000"/><numFmt numFmtId="167" formatCode="0.000"/></numFmts>'+
+'<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts>'+
+'<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F6F5C"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE3F1EC"/><bgColor indexed="64"/></patternFill></fill></fills>'+
+'<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'+
+'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
+'<cellXfs count="13">'+
+'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+
+'<xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'+
+'<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'+
+'<xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'+
+'<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left"/></xf>'+
+'<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'+
+'<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'+
+'<xf numFmtId="4" fontId="1" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>'+
+'<xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'+
+'<xf numFmtId="167" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'+
+'<xf numFmtId="0" fontId="1" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"/>'+
+'<xf numFmtId="2" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'+
+'<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>'+
+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+async function xlsxBytes(sheets){
+  const R='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const files=[];
+  files.push({name:'[Content_Types].xml',data:U8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map((s,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>')});
+  files.push({name:'_rels/.rels',data:U8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+R+'/officeDocument" Target="xl/workbook.xml"/></Relationships>')});
+  files.push({name:'xl/workbook.xml',data:U8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="'+R+'"><bookViews><workbookView activeTab="0"/></bookViews><sheets>'+sheets.map((s,i)=>'<sheet name="'+xe(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>')});
+  files.push({name:'xl/_rels/workbook.xml.rels',data:U8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+R+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(sheets.length+1)+'" Type="'+R+'/styles" Target="styles.xml"/></Relationships>')});
+  files.push({name:'xl/styles.xml',data:U8(XL_STYLES)});
+  sheets.forEach((s,i)=>{s.tab=i===0;files.push({name:'xl/worksheets/sheet'+(i+1)+'.xml',data:U8(sheetXml(s))});});
+  return zipStore(files);
+}
+const xlPlain=h=>h.replace(/<br>/g,' ').replace(/&gt;/g,'>').replace(/&lt;/g,'<');
+async function buildXlsx(today){
+  const P=C.portfolio(S.funds,S.navs,today),L=C.ledger(S.funds,today);
+  const used=new Set(['summary','invest amount','monthly','sips']);
+  const fname=f=>{let b=String(f.name).replace(/[\[\]:*?\/\\]/g,' ').replace(/\s+/g,' ').trim().slice(0,28).trim()||'Fund',n=b,i=2;while(used.has(n.toLowerCase()))n=b.slice(0,28)+' '+(i++);used.add(n.toLowerCase());return n;};
+  const sheets=[];
+  /* Summary */
+  const sr=[[{v:'SIP Tracker - Portfolio summary',s:12}],['As of '+dmy(today)+(P.latestNav?'  |  Latest NAV date: '+dmy(P.latestNav):'')],[]];
+  const hd=['Fund','Invested','Current value','Total returns','Returns %','1-day returns','1-day %','XIRR %','XIRR type','Latest NAV','NAV date','Units'];
+  sr.push(hd.map(t=>({v:t,s:1})));
+  P.rows.forEach(r=>{
+    const f=r.f,s=r.s,x=xInfo(f);
+    sr.push([f.name,{v:s.invested,s:2},{v:s.value,s:2},{v:s.gain,s:5},{v:s.gainPct,s:5},{v:s.day,s:5},{v:s.dayPct,s:5},x?{v:x.val,s:5}:null,x?(x.auto?'Calculated by app':'Entered'):null,{v:s.nav,s:3},s.navDate?{v:xSerial(s.navDate),s:4}:null,{v:s.units,s:9}]);
+  });
+  sr.push([{v:'Total',s:10},{v:P.invested,s:7},{v:P.value,s:7},{v:P.gain,s:7},{v:P.gainPct,s:7},{v:P.hasDay?P.day:null,s:7},{v:P.dayPct,s:7},{v:'',s:10},{v:'',s:10},{v:'',s:10},{v:'',s:10},{v:'',s:10}]);
+  sr.push([]);sr.push([{v:'Long term / Short term',s:6}]);
+  sr.push([{v:'',s:1},{v:'Invested',s:1},{v:'Current value',s:1},{v:'Returns',s:1},{v:'Returns %',s:1}]);
+  [['Long term (>1 year)',P.lt],['Short term (<1 year)',P.st]].forEach(a=>sr.push([a[0],{v:a[1].invested,s:2},{v:a[1].value,s:2},{v:a[1].gain,s:5},{v:a[1].pct,s:5}]));
+  sheets.push({name:'Summary',rows:sr,cols:[34,14,14,14,11,14,10,10,18,12,13,12],tall:[3],freeze:[1,4]});
+  /* Invest Amount (current month) */
+  const ym=today.slice(0,7),M=L.months.find(m=>m.ym===ym)||L.months[L.months.length-1];
+  const ir=[[{v:'Invest Amount - '+(M?monthLabel(M.ym):''),s:12}],[]];
+  ir.push(['Fund','Old Balance','Current month Investment','Total Amount'].map(t=>({v:t,s:1})));
+  if(M){S.funds.forEach(f=>{const q=M.per[f.id];ir.push([f.name,{v:q.old,s:2},{v:q.inv,s:2},{v:q.total,s:2}]);});
+    ir.push([{v:'Grand Total',s:10},{v:M.grand.old,s:7},{v:M.grand.inv,s:7},{v:M.grand.total,s:7}]);}
+  ir.push([]);ir.push(['Old Balance + Current month Investment = Total Amount. This Total becomes next month\'s Old Balance.']);
+  sheets.push({name:'Invest Amount',rows:ir,cols:[34,16,24,16],tall:[2]});
+  /* Monthly */
+  const F=S.funds,mr=[],r1=[{v:'Month',s:1}],r2=[{v:'',s:1}],merges=['A1:A2'];
+  F.concat([{name:'Grand Total'}]).forEach((f,i)=>{const c=1+i*3;r1.push({v:f.name,s:1},{v:'',s:1},{v:'',s:1});r2.push({v:'Old Balance',s:1},{v:'Monthly Invest Amount',s:1},{v:'Total',s:1});merges.push(colL(c)+'1:'+colL(c+2)+'1');});
+  mr.push(r1,r2);
+  L.months.forEach(m=>{const r=[monthLabel(m.ym)];F.forEach(f=>{const q=m.per[f.id];r.push({v:q.old,s:2},{v:q.inv,s:2},{v:q.total,s:2});});r.push({v:m.grand.old,s:2},{v:m.grand.inv,s:2},{v:m.grand.total,s:2});mr.push(r);});
+  const trr=[{v:'Total',s:10}];F.forEach(f=>{let inv=0;L.months.forEach(m=>{inv+=m.per[f.id].inv;});trr.push({v:'',s:10},{v:Math.round(inv*100)/100,s:7},{v:'',s:10});});trr.push({v:'',s:10},{v:L.grandTotal,s:7},{v:'',s:10});
+  if(L.months.length)mr.push(trr);
+  sheets.push({name:'Monthly',rows:mr,cols:[12].concat(Array(F.length*3+3).fill(14)),merges:merges,tall:[0,1],freeze:[1,2]});
+  /* one date-wise sheet per fund */
+  S.funds.forEach(f=>{
+    const rows=C.history(f,S.navs[f.id]||{},S.xirr[f.id]||{});
+    const out=[XL_HEAD.map(xlPlain).concat(['XIRR type']).map(t=>({v:t,s:1}))];
+    rows.forEach(r=>out.push([{v:xSerial(r.date),s:4},{v:r.invested,s:2},{v:r.value,s:2},{v:r.gain,s:5},{v:r.gainPct,s:5},{v:r.day,s:5},{v:r.dayPct,s:5},{v:r.lt,s:2},{v:r.st,s:2},{v:r.nav,s:3},{v:r.avgNav,s:2},{v:r.red,s:9},{v:r.perUnit,s:5},{v:r.xirr,s:5},{v:r.days,s:8},{v:r.months,s:8},{v:r.years,s:8},r.xirr==null?null:(r.xAuto?'Calculated':'Entered')]));
+    sheets.push({name:fname(f),rows:out,cols:[13,13,13,13,9,13,9,14,14,11,10,12,9,9,7,8,7,12],tall:[0],freeze:[1,1]});
+  });
+  /* SIP entries */
+  const lr=[['Fund','Date','Invested amount','NAV','Units'].map(t=>({v:t,s:1}))];
+  S.funds.forEach(f=>f.lots.slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(l=>lr.push([f.name,{v:xSerial(l.date),s:4},{v:l.amount,s:2},{v:l.nav,s:3},{v:l.units,s:9}])));
+  sheets.push({name:'SIPs',rows:lr,cols:[34,13,16,11,12],freeze:[0,1]});
+  return await xlsxBytes(sheets);
+}
+/* ----- PDF ----- */
+function pdfDoc(){
+  const W=842,H=595,M=36,pages=[[]];let y=H-M;
+  const cur=()=>pages[pages.length-1];
+  const asc=s=>String(s==null?'':s).replace(/₹/g,'Rs.').replace(/[–—]/g,'-').replace(/[≈]/g,'~').replace(/[^\x20-\x7e]/g,'?');
+  const room=n=>{if(y-n<M+6){pages.push([]);y=H-M;}};
+  const api={
+    h(t,sz,gap){room(sz+34);y-=(gap||0)+sz+3;cur().push({k:'t',x:M,y:y,f:'F3',sz:sz,t:asc(t)});y-=2;},
+    t(t,o){o=o||{};const sz=o.sz||8;room(sz+3);y-=sz+2.8;cur().push({k:'t',x:M+(o.ind||0),y:y,f:o.f||'F1',sz:sz,t:asc(t),g:o.g});},
+    rule(){y-=1;cur().push({k:'r',x:M,y:y,w:W-2*M});y-=3;},
+    gap(n){y-=n;},
+    need(n){room(n);},
+    table(head,rows,o){
+      o=o||{};const sz=o.sz||8;
+      const hd=()=>{api.t(head,{f:'F2',sz:sz});api.rule();};
+      room(3*(sz+3)+8);hd();
+      rows.forEach(r=>{const bold=typeof r==='object';const line=bold?r.t:r;if(y-(sz+3)<M+6){pages.push([]);y=H-M;hd();}api.t(line,{f:bold?'F2':'F1',sz:sz});});
+    },
+    build(footer){
+      const N=pages.length,obj=[];
+      const kids=[];for(let i=0;i<N;i++)kids.push((6+2*i)+' 0 R');
+      obj[1]='<< /Type /Catalog /Pages 2 0 R >>';
+      obj[2]='<< /Type /Pages /Kids ['+kids.join(' ')+'] /Count '+N+' >>';
+      obj[3]='<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>';
+      obj[4]='<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>';
+      obj[5]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+      const esc2=s=>s.replace(/[\\()]/g,m=>'\\'+m);
+      pages.forEach((pg,i)=>{
+        let c='';
+        pg.forEach(it=>{
+          if(it.k==='r')c+='0.62 G 0.5 w '+it.x+' '+it.y.toFixed(1)+' m '+(it.x+it.w)+' '+it.y.toFixed(1)+' l S\n';
+          else c+='BT '+(it.g?'0.4 g ':'0 g ')+'/'+it.f+' '+it.sz+' Tf '+it.x+' '+it.y.toFixed(1)+' Td ('+esc2(it.t)+') Tj ET\n';
+        });
+        c+='BT 0.4 g /F1 7 Tf '+M+' 18 Td ('+esc2(asc(footer+'  |  page '+(i+1)+' of '+N))+') Tj ET\n';
+        obj[6+2*i]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents '+(7+2*i)+' 0 R >>';
+        obj[7+2*i]='<< /Length '+c.length+' >>\nstream\n'+c+'endstream';
+      });
+      let out='%PDF-1.4\n';const offs=[];
+      for(let i=1;i<obj.length;i++){offs[i]=out.length;out+=i+' 0 obj\n'+obj[i]+'\nendobj\n';}
+      const xr=out.length;
+      out+='xref\n0 '+obj.length+'\n0000000000 65535 f \n';
+      for(let i=1;i<obj.length;i++)out+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+      out+='trailer\n<< /Size '+obj.length+' /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF\n';
+      return U8(out);
+    }
+  };
+  return api;
+}
+const pR=(s,n)=>{s=String(s);return s.length>=n?s.slice(0,n):s+' '.repeat(n-s.length);};
+const pL=(s,n)=>{s=String(s);return s.length>=n?s.slice(-n):' '.repeat(n-s.length)+s;};
+const pf=(x,d)=>{if(!ok(x))return'-';const r=Math.round(Math.abs(x)*Math.pow(10,d));return(x<0&&r>0?'-':'')+NF[d].format(Math.abs(x));};
+function buildPdf(today){
+  const P=C.portfolio(S.funds,S.navs,today),L=C.ledger(S.funds,today),d=pdfDoc();
+  const FWm=Math.max(12,Math.min(50,S.funds.reduce((a,f)=>Math.max(a,String(f.name).length),12)));
+  d.h('SIP Tracker - Report',17);
+  d.t('As of '+dmy(today)+(P.latestNav?'   |   Latest NAV date: '+dmy(P.latestNav):'')+'   |   '+S.funds.length+' funds   |   amounts in Rs.',{sz:9,g:1});
+  d.gap(8);
+  d.h('Portfolio summary',12);
+  const head=pR('Fund',FWm)+' '+pL('Invested',13)+' '+pL('Current',13)+' '+pL('Returns',13)+' '+pL('Ret %',8)+' '+pL('1-Day',11)+' '+pL('1D %',7)+' '+pL('XIRR %',8)+' '+pL('NAV',10);
+  const rows=P.rows.map(r=>{const s=r.s,x=xInfo(r.f);return pR(r.f.name,FWm)+' '+pL(pf(s.invested,2),13)+' '+pL(pf(s.value,2),13)+' '+pL(pf(s.gain,2),13)+' '+pL(pf(s.gainPct,2),8)+' '+pL(pf(s.day,2),11)+' '+pL(pf(s.dayPct,2),7)+' '+pL(x?(x.auto?'~':'')+pf(x.val,2):'-',8)+' '+pL(pf(s.nav,4),10);});
+  rows.push({t:pR('Total',FWm)+' '+pL(pf(P.invested,2),13)+' '+pL(pf(P.value,2),13)+' '+pL(pf(P.gain,2),13)+' '+pL(pf(P.gainPct,2),8)+' '+pL(P.hasDay?pf(P.day,2):'-',11)+' '+pL(pf(P.dayPct,2),7)+' '+pL('',8)+' '+pL('',10)});
+  d.table(head,rows);
+  d.t('~ before XIRR = calculated by the app from your SIP dates; no mark = entered by you.',{sz:7,g:1});
+  d.gap(8);
+  d.h('Long term / Short term',12);
+  d.table(pR('',22)+' '+pL('Invested',14)+' '+pL('Current',14)+' '+pL('Returns',14)+' '+pL('Ret %',8),[['Long term (>1 year)',P.lt],['Short term (<1 year)',P.st]].map(a=>pR(a[0],22)+' '+pL(pf(a[1].invested,2),14)+' '+pL(pf(a[1].value,2),14)+' '+pL(pf(a[1].gain,2),14)+' '+pL(pf(a[1].pct,2),8)));
+  const ym=today.slice(0,7),M=L.months.find(m=>m.ym===ym)||L.months[L.months.length-1];
+  if(M){
+    d.gap(8);d.h('Invest Amount - '+monthLabel(M.ym),12);
+    const ir=S.funds.map(f=>{const q=M.per[f.id];return pR(f.name,FWm)+' '+pL(pf(q.old,2),14)+' '+pL(pf(q.inv,2),14)+' '+pL(pf(q.total,2),14);});
+    ir.push({t:pR('Grand Total',FWm)+' '+pL(pf(M.grand.old,2),14)+' '+pL(pf(M.grand.inv,2),14)+' '+pL(pf(M.grand.total,2),14)});
+    d.table(pR('Fund',FWm)+' '+pL('Old Balance',14)+' '+pL('This month',14)+' '+pL('Total',14),ir);
+    d.t('Old Balance + this month investment = Total. The Total becomes next month\'s Old Balance.',{sz:7,g:1});
+    d.gap(8);d.h('Monthly - all funds together',12);
+    const mr=L.months.map(m=>pR(monthLabel(m.ym),10)+' '+pL(pf(m.grand.old,2),14)+' '+pL(pf(m.grand.inv,2),14)+' '+pL(pf(m.grand.total,2),14));
+    d.table(pR('Month',10)+' '+pL('Old Balance',14)+' '+pL('Invested',14)+' '+pL('Total',14),mr);
+    d.t('Fund-wise monthly table: see the Monthly sheet in the Excel file.',{sz:7,g:1});
+  }
+  d.need(110);d.gap(8);d.h('SIP entries',12);
+  S.funds.forEach(f=>{
+    const ls=f.lots.slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);if(!ls.length)return;
+    d.need(60);d.gap(4);d.t(f.name+'  ('+ls.length+(ls.length===1?' SIP':' SIPs')+', Rs. '+pf(ls.reduce((a,l)=>a+l.amount,0),2)+')',{f:'F2',sz:8.5});
+    d.table(pR('Date',13)+' '+pL('Amount',13)+' '+pL('NAV',11)+' '+pL('Units',12),ls.map(l=>pR(dmy(l.date),13)+' '+pL(pf(l.amount,2),13)+' '+pL(pf(l.nav,4),11)+' '+pL(pf(l.units,3),12)),{sz:7.5});
+  });
+  return d.build('SIP Tracker  |  '+dmy(today));
+}
+async function exportFile(kind){
+  if(!S.funds.length)return toast('Export ಮಾಡಲು ಡೇಟಾ ಇಲ್ಲ');
+  const today=C.todayStr();let bytes,name,mime;
+  try{
+    if(kind==='xlsx'){bytes=await buildXlsx(today);name='SIP-Tracker-'+today+'.xlsx';mime=MIME_XLSX;}
+    else{bytes=buildPdf(today);name='SIP-Tracker-Report-'+today+'.pdf';mime='application/pdf';}
+  }catch(e){console.error(e);return toast('File ಮಾಡಲು ಆಗಲಿಲ್ಲ');}
+  const dl=await dlNs(),mcp=await mcpNs();
+  const kb=Math.max(1,Math.round(bytes.length/1024));
+  const s=openSheet('<h3>'+(kind==='xlsx'?'Excel (.xlsx)':'PDF')+' ಸಿದ್ಧ ✓</h3><p class="muted" style="margin:0">'+esc(name)+' · '+kb+' KB</p><p id="eMsg" class="muted" style="margin:8px 0 0">'+((dl||mcp)?'ಎಲ್ಲಿ ಉಳಿಸಬೇಕು?':'ಈ ಫೋನ್‌ನಲ್ಲಿ file save ಆಗಲಿಲ್ಲ.')+'</p><div class="acts">'+(dl?'<button class="btn" id="eDl">Download</button>':'')+(mcp?'<button class="btn soft" id="eDr">Google Drive ಗೆ</button>':'')+'<button class="btn ghost" id="eNo">ಮುಚ್ಚಿ</button></div>');
+  const msg=t=>{const el=$('#eMsg',s);if(el)el.innerHTML=t;};
+  $('#eNo',s).onclick=closeSheet;
+  if(dl)$('#eDl',s).onclick=async()=>{
+    try{await dl.save({filename:name,data:new Blob([bytes],{type:mime})});closeSheet();toast('Download ಆಯ್ತು');}
+    catch(e){const c=e&&e.code;msg('<span class="neg">'+(c==='declined'?'ರದ್ದು ಮಾಡಲಾಯಿತು.':c==='host_unavailable'?'ಈ app ನಲ್ಲಿ file save ಆಗುವುದಿಲ್ಲ — "Google Drive ಗೆ" ಒತ್ತಿ.':'Download ಆಗಲಿಲ್ಲ'+(c?' ('+esc(c)+')':'')+'.')+'</span>');}
+  };
+  if(mcp)$('#eDr',s).onclick=async()=>{
+    msg('Drive ಗೆ ಕಳಿಸುತ್ತಿದ್ದೇನೆ…');
+    try{await driveCreate(mcp,name,mime,bytes,false);msg('<b class="pos">Drive ಗೆ ಉಳಿಸಲಾಯಿತು ✓</b><br>'+esc(name)+' — Google Drive → My Drive ನಲ್ಲಿ ಇದೆ.');}
+    catch(e){console.error(e);msg('<span class="neg">'+esc(mcpMsg(e,true))+'</span>');}
+  };
+}
+
+/* ---------- demo ---------- */
+function sampleData(){
+  const today=C.todayStr(),d=emptyS(),nowN=C.d2n(today);
+  const defs=[['Demo Flexi Cap Fund',100,5000,0],['Demo Index 50 Fund',62,3000,1.3],['Demo Small Cap Fund',148,2000,2.1]];
+  defs.forEach((df,i)=>{
+    const id='demo'+i,n0=nowN-700;
+    const navAt=n=>Math.round(df[1]*(1+0.0007*(n-n0))*(1+0.03*Math.sin((n-n0)/13+df[3]))*10000)/10000;
+    const lots=[],nm={},xm={};
+    for(let k=22;k>=1;k--){
+      const date=C.addMonths(today.slice(0,8)+'05',-k);
+      const nv=navAt(C.d2n(date));lots.push({id:'l'+i+'_'+k,date:date,amount:df[2],nav:nv,units:C.round3(df[2]/nv)});
+    }
+    for(let k=45;k>=0;k--){
+      const date=C.addDays(today,-k),dow=new Date(date+'T00:00:00Z').getUTCDay();
+      if(k>0&&(dow===0||dow===6))continue;
+      nm[date]=navAt(C.d2n(date));xm[date]=Math.round((13+3*Math.sin(k/9+df[3]))*100)/100;
+    }
+    d.funds.push({id:id,name:df[0],exitDays:0,sipAmount:df[2],created:i,lots:lots});d.navs[id]=nm;d.xirr[id]=xm;
+  });
+  return d;
+}
+
+/* ---------- actions ---------- */
+const ACT={
+  tab(b){UI.tab=b.dataset.tab;UI.fund=null;UI.saved=null;UI.savedM=null;UI.dDate=null;UI.mDate=null;render(true);window.scrollTo(0,0);},
+  open(b){UI.fund=b.dataset.id;UI.navAll=false;render(true);window.scrollTo(0,0);},
+  back(){UI.fund=null;UI.tab='home';render(true);},
+  goDaily(b){UI.dFund=b.dataset.fid;UI.fund=null;UI.tab='daily';render(true);window.scrollTo(0,0);},
+  navAll(){UI.navAll=!UI.navAll;render(true);},
+  addFunds(){addFundsSheet();},
+  modFund(){const f=find(UI.dFund);if(f)fundSettingsSheet(f.id);},
+  delDaily(){
+    const f=find(UI.dFund),date=($('#dDate')||{}).value;if(!f)return;
+    if(!C.parseDate(date))return toast('ದಿನಾಂಕ ಸರಿಯಾಗಿ ಹಾಕಿ');
+    if((S.navs[f.id]||{})[date]==null)return toast('ಈ ದಿನಕ್ಕೆ NAV ಹಾಕಿಲ್ಲ — ಅಳಿಸಲು ಏನೂ ಇಲ್ಲ');
+    confirmSheet('NAV ಅಳಿಸಬೇಕೇ?',f.name+' · '+fmtDate(date)+' ರ NAV ಮತ್ತು XIRR ಅಳಿಯುತ್ತದೆ.','ಅಳಿಸಿ',()=>{
+      delete S.navs[f.id][date];if(S.xirr[f.id])delete S.xirr[f.id][date];UI.saved=null;
+      persist(()=>Store.rewriteYear(f.id,date));render(true);toast('ಅಳಿಸಲಾಯಿತು');});
+  },
+  demo(){Demo.real={S:S};Demo.on=true;S=sampleData();UI.tab='home';render(true);toast('Demo ಡೇಟಾ — ಏನೂ ಉಳಿಯುವುದಿಲ್ಲ');},
+  exitDemo(){if(!Demo.on)return;S=Demo.real.S;Demo.on=false;Demo.real=null;UI.fund=null;UI.tab='home';render(true);},
+  addLot(b){lotSheet(b.dataset.fid,null);},
+  editLot(b){lotSheet(b.dataset.fid,b.dataset.id);},
+  editNav(b){navEditSheet(b.dataset.fid,b.dataset.date);},
+  fundSettings(b){fundSettingsSheet(b.dataset.fid);},
+  pasteLots(b){pasteLotsSheet(b.dataset.fid);},
+  saveDaily(){
+    const f=find(UI.dFund),today=C.todayStr(),date=$('#dDate').value;
+    if(!f)return;
+    if(!C.parseDate(date)||date>today)return toast('ದಿನಾಂಕ ಸರಿಯಾಗಿ ಹಾಕಿ');
+    const v=C.num($('#dNav').value),xr=$('#dX').value.trim();
+    if(!(v>0)){$('#dNav').focus();return toast('Current NAV ಹಾಕಿ');}
+    let xv=null;if(xr!==''){xv=C.num(xr);if(!isFinite(xv)||xv<-100||xv>10000){$('#dX').focus();return toast('XIRR ಸರಿಯಾಗಿ ಹಾಕಿ');}}
+    setNavLocal(f.id,date,v,xv);persist(()=>Store.setNav(f.id,date,v,xv));
+    const s=C.fundStats(f,S.navs[f.id],today);
+    UI.saved='✓ <b>'+esc(f.name)+'</b> ಉಳಿಸಲಾಯಿತು · NAV '+num(v,4)+(xv!=null?' · XIRR '+num(xv,2)+'%':'')+'<br>1-day '+(s.day==null?'—':chg(s.day,s.dayPct))+(s.count?' · Total '+chg(s.gain,s.gainPct):'');
+    const nx=nextAfter(f.id,g=>(S.navs[g.id]||{})[date]==null);
+    if(nx)UI.dFund=nx;else UI.saved+='<br>🎉 ಎಲ್ಲ funds ಆಯ್ತು';
+    render(true);window.scrollTo(0,0);
+  },
+  saveMonthly(){
+    const f=find(UI.mFund),today=C.todayStr(),date=$('#mDate').value;
+    if(!f)return;
+    if(!C.parseDate(date)||date>today)return toast('ದಿನಾಂಕ ಸರಿಯಾಗಿ ಹಾಕಿ');
+    const amt=C.num($('#mAmt').value),nav=C.num($('#mNav').value);
+    if(!(amt>0)){$('#mAmt').focus();return toast('Invested amount ಹಾಕಿ');}
+    if(!(nav>0)){$('#mNav').focus();return toast('ಆ ದಿನದ NAV ಹಾಕಿ');}
+    const go=()=>{
+      const lot={id:newId('l'),date:date,amount:amt,nav:nav,units:C.round3(amt/nav)};
+      f.lots.push(lot);f.sipAmount=amt;persist(()=>Store.saveFund(f));
+      if((S.navs[f.id]||{})[date]==null){setNavLocal(f.id,date,nav,null);persist(()=>Store.setNav(f.id,date,nav,null));}
+      const ym=date.slice(0,7);
+      UI.savedM='✓ <b>'+esc(f.name)+'</b> · '+fmtDate(date)+' · '+inr(amt)+' → '+num(lot.units,3)+' units';
+      const nx=nextAfter(f.id,g=>!g.lots.some(l=>l.date.slice(0,7)===ym));
+      if(nx)UI.mFund=nx;else UI.savedM+='<br>🎉 ಈ ತಿಂಗಳ ಎಲ್ಲ funds ಆಯ್ತು';
+      render(true);window.scrollTo(0,0);
+    };
+    const ym=date.slice(0,7);
+    if(f.lots.some(l=>l.date.slice(0,7)===ym))confirmSheet('ಈ ತಿಂಗಳು ಈಗಾಗಲೇ ಇದೆ','ಈ fund ಗೆ ಈ ತಿಂಗಳು SIP ಸೇರಿಸಲಾಗಿದೆ. ಇನ್ನೊಂದು ಸೇರಿಸಬೇಕೇ?','ಹೌದು, ಸೇರಿಸಿ',go);
+    else go();
+  },
+  driveBackup(){driveBackup();},
+  driveRestore(){driveRestore();},
+  exportXlsx(){exportFile('xlsx');},
+  exportPdf(){exportFile('pdf');},
+  resetAll(){confirmSheet('ಎಲ್ಲ ಡೇಟಾ ಅಳಿಸಬೇಕೇ?','ಎಲ್ಲ funds, SIPs, NAV, XIRR ಅಳಿಯುತ್ತವೆ. ಮೊದಲು Backup ತೆಗೆದುಕೊಳ್ಳಿ.','ಎಲ್ಲ ಅಳಿಸಿ',()=>{
+    const prev=S;S=emptyS();UI.fund=null;UI.tab='home';render(true);
+    persist(async()=>{if(Store.mode==='local'||Demo.on){Store.saveLocal();return;}S=prev;try{await Store.replaceAll(emptyS());}finally{S=emptyS();}});toast('ಅಳಿಸಲಾಯಿತು');});}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&ACT[b.dataset.act])ACT[b.dataset.act](b,e);});
+document.addEventListener('input',e=>{
+  const id=e.target.id;
+  if(id==='dNav'||id==='dX')updateDaily();
+  else if(id==='mAmt'||id==='mNav')updateMonthly();
+});
+document.addEventListener('change',e=>{
+  const id=e.target.id;
+  if(id==='dFund'){UI.dFund=e.target.value;UI.saved=null;render(true);}
+  else if(id==='dDate'){UI.dDate=e.target.value||null;UI.saved=null;render(true);}
+  else if(id==='mFund'){UI.mFund=e.target.value;UI.savedM=null;render(true);}
+  else if(id==='mDate'){UI.mDate=e.target.value||null;UI.savedM=null;render(true);}
+});
+document.addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest('svg.rc');if(t)rcSet(t,rcIdx(t,e));});
+document.addEventListener('pointermove',e=>{const t=e.target.closest&&e.target.closest('svg.rc');if(t)rcSet(t,rcIdx(t,e));});
+document.addEventListener('keydown',e=>{
+  const t=e.target;if(!t||!t.matches||!t.matches('svg.rc')||(e.key!=='ArrowLeft'&&e.key!=='ArrowRight'))return;
+  e.preventDefault();const n=+t.dataset.n,c=t.dataset.i!=null?+t.dataset.i:n-1;
+  rcSet(t,Math.max(0,Math.min(n-1,c+(e.key==='ArrowLeft'?-1:1))));
+});
+document.addEventListener('toggle',e=>{const t=e.target;if(t.id==='dLots')UI.lotsOpen=t.open;else if(t.id==='dTrend')UI.trendOpen=t.open;else if(t.dataset&&t.dataset.ck){(UI.calcOpen=UI.calcOpen||{})[t.dataset.ck]=t.open;}},true);
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||!e.target.classList||!e.target.classList.contains('go'))return;
+  e.preventDefault();
+  const ids={dNav:'dX',mAmt:'mNav'};
+  if(ids[e.target.id])$('#'+ids[e.target.id]).focus();
+  else if(e.target.id==='dX')ACT.saveDaily();
+  else if(e.target.id==='mNav')ACT.saveMonthly();
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&loaded)render(false);});
+
+/* ---------- boot ---------- */
+let started=false;
+function startLocal(){
+  if(started)return;started=true;
+  Store.mode='local';S=Store.loadLocal();loaded=true;render(true);
+}
+function startCloud(db,uid){
+  if(started)return;started=true;
+  Store.mode='cloud';Store.col=db.collection('data/users/'+uid);
+  const lt=setTimeout(()=>{if(!loaded){loaded=true;render(true);toast('ಡೇಟಾ ಇನ್ನೂ ಬಂದಿಲ್ಲ — network ನೋಡಿ');}},10000);
+  Store.col.onSnapshot(snap=>{
+    Store.known=new Set(snap.docs.filter(d=>d.id!=='sync').map(d=>d.id));
+    if(snap.docs.length===0&&snap.metadata.fromCache&&!loaded)return;
+    clearTimeout(lt);
+    const d=fromDocs(snap.docs),was=loaded;
+    if(Demo.on)Demo.real.S=d;else{S=d;SYNC=d.sync||null;}
+    loaded=true;render(!was);
+  },err=>{clearTimeout(lt);console.error(err);loaded=true;render(true);toast('ಡೇಟಾ ಓದಲು ಆಗಲಿಲ್ಲ');});
+}
+async function boot(){
+  render(true);
+  const slow=setTimeout(()=>{if(!loaded){const el=$('#slow');if(el)el.innerHTML='<p style="font-size:13px">ಸಂಪರ್ಕ ತಡವಾಗುತ್ತಿದೆ…</p><button class="btn ghost" data-act="offline">ಈ ಫೋನ್‌ನಲ್ಲಿ ಮಾತ್ರ ಬಳಸಿ</button>';}},6000);
+  ACT.offline=()=>startLocal();
+  let db=null,uid=null;
+  try{
+    if(window.claude&&window.claude.use){
+      const r=await Promise.all([claude.use('db'),claude.use('user')]);
+      db=r[0];if(r[1])uid=await r[1].id();
+    }
+  }catch(e){console.error(e);}
+  clearTimeout(slow);
+  if(db&&uid)startCloud(db,uid);else startLocal();
+}
+boot();
+})();
+</script>
+</body>
+</html>
